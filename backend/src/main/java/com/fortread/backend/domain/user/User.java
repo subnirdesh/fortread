@@ -1,10 +1,7 @@
 package com.fortread.backend.domain.user;
 
 import com.fortread.backend.domain.common.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -30,11 +27,18 @@ import java.util.Objects;
         })
 public class User extends BaseEntity {
 
+    @Column(name="user_name",unique = true,nullable = false,length = 50)
+    private String userName;
+
     @Column(name = "email", unique = true, nullable = false, length = 100)
     private String email;
 
     @Column(name = "password", nullable = false, length = 255)
     private String password;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name="role",nullable = false,length = 20)
+    private Role role=Role.USER;
 
     @Column(name = "enabled", nullable = false)
     private boolean enabled = false;
