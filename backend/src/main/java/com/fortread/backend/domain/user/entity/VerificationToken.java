@@ -1,4 +1,4 @@
-package com.fortread.backend.domain.user;
+package com.fortread.backend.domain.user.entity;
 
 
 import jakarta.persistence.*;

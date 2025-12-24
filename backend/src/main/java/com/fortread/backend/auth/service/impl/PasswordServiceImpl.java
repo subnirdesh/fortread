@@ -1,7 +1,7 @@
-package com.fortread.backend.common.service.password;
+package com.fortread.backend.auth.service.impl;
 
+import com.fortread.backend.auth.service.PasswordService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class PasswordServiceImpl implements PasswordService{
+public class PasswordServiceImpl implements PasswordService {
     private final PasswordEncoder encoder;
 
 

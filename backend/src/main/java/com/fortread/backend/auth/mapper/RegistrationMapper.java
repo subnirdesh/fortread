@@ -1,8 +1,8 @@
-package com.fortread.backend.registration.mapper;
+package com.fortread.backend.auth.mapper;
 
-import com.fortread.backend.domain.user.User;
-import com.fortread.backend.registration.dto.RegistrationRequest;
-import com.fortread.backend.registration.dto.RegistrationResponse;
+import com.fortread.backend.domain.user.entity.User;
+import com.fortread.backend.auth.dto.RegistrationRequest;
+import com.fortread.backend.auth.dto.RegistrationResponse;
 import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -26,7 +26,7 @@ public interface RegistrationMapper {
     User toEntity(RegistrationRequest request, String encodedPassword);
 
     @Mapping(target = "userId", source = "id")
-    @Mapping(target = "username", source = "userName")
+    @Mapping(target = "userName", source = "userName")
     @Mapping(target = "registeredAt", source = "createdAt")
     RegistrationResponse toResponse(User user);
 

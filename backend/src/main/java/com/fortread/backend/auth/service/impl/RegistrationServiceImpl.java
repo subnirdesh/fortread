@@ -1,15 +1,16 @@
-package com.fortread.backend.registration.service;
+package com.fortread.backend.auth.service.impl;
 
+import com.fortread.backend.auth.service.RegistrationService;
 import com.fortread.backend.common.exception.ApiException;
 import com.fortread.backend.common.service.email.EmailService;
-import com.fortread.backend.common.service.password.PasswordService;
-import com.fortread.backend.domain.user.User;
-import com.fortread.backend.domain.user.UserRepository;
-import com.fortread.backend.domain.user.VerificationToken;
-import com.fortread.backend.domain.user.VerificationTokenRepository;
-import com.fortread.backend.registration.dto.RegistrationRequest;
-import com.fortread.backend.registration.dto.RegistrationResponse;
-import com.fortread.backend.registration.mapper.RegistrationMapper;
+import com.fortread.backend.auth.service.PasswordService;
+import com.fortread.backend.domain.user.entity.User;
+import com.fortread.backend.domain.user.repository.UserRepository;
+import com.fortread.backend.domain.user.entity.VerificationToken;
+import com.fortread.backend.domain.user.repository.VerificationTokenRepository;
+import com.fortread.backend.auth.dto.RegistrationRequest;
+import com.fortread.backend.auth.dto.RegistrationResponse;
+import com.fortread.backend.auth.mapper.RegistrationMapper;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,7 +23,7 @@ import java.util.UUID;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class RegistrationService {
+public class RegistrationServiceImpl implements RegistrationService {
     private final UserRepository userRepository;
     private final VerificationTokenRepository verificationTokenRepository;
     private final PasswordService passwordService;

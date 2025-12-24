@@ -1,7 +1,6 @@
-package com.fortread.backend.domain.user;
+package com.fortread.backend.domain.user.repository;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import com.fortread.backend.domain.user.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

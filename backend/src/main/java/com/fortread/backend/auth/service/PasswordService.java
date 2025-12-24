@@ -1,4 +1,4 @@
-package com.fortread.backend.common.service.password;
+package com.fortread.backend.auth.service;
 
 /**
  * Service for password operations

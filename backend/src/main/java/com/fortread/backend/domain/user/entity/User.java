@@ -1,8 +1,8 @@
-package com.fortread.backend.domain.user;
+package com.fortread.backend.domain.user.entity;
 
 import com.fortread.backend.domain.common.BaseEntity;
+import com.fortread.backend.domain.user.Role;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;

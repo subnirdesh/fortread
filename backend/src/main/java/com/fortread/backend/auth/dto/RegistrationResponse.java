@@ -1,4 +1,4 @@
-package com.fortread.backend.registration.dto;
+package com.fortread.backend.auth.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 

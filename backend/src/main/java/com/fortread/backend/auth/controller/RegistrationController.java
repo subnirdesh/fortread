@@ -1,11 +1,10 @@
-package com.fortread.backend.registration.controller;
+package com.fortread.backend.auth.controller;
 
 import com.fortread.backend.common.dto.ApiResponse;
-import com.fortread.backend.registration.dto.RegistrationRequest;
-import com.fortread.backend.registration.dto.RegistrationResponse;
-import com.fortread.backend.registration.service.RegistrationService;
+import com.fortread.backend.auth.dto.RegistrationRequest;
+import com.fortread.backend.auth.dto.RegistrationResponse;
+import com.fortread.backend.auth.service.impl.RegistrationServiceImpl;
 import jakarta.validation.Valid;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class RegistrationController {
 
-    private final RegistrationService registrationService;
+    private final RegistrationServiceImpl registrationService;
 
     /**
      * Registers a new user
