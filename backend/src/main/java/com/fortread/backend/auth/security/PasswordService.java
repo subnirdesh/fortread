@@ -1,6 +1,6 @@
-package com.fortread.backend.auth.service.impl;
+package com.fortread.backend.auth.security;
 
-import com.fortread.backend.auth.service.PasswordService;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -11,18 +11,18 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class PasswordServiceImpl implements PasswordService {
+public class PasswordService  {
     private final PasswordEncoder encoder;
 
 
 
 
-    @Override
+
     public String encode(String rawPassword) {
         return encoder.encode(rawPassword);
     }
 
-    @Override
+
     public boolean matches(String rawPassword, String encodedPassword) {
 
         if (rawPassword == null || encodedPassword == null) {
@@ -32,7 +32,7 @@ public class PasswordServiceImpl implements PasswordService {
         return encoder.matches(rawPassword,encodedPassword);
     }
 
-    @Override
+
     public boolean isValid(String password) {
 
             if (password == null || password.length() < 8) {

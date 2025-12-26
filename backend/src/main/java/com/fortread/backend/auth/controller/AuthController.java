@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
-public class RegistrationController {
+public class AuthController {
 
     private final RegistrationServiceImpl registrationService;
 
