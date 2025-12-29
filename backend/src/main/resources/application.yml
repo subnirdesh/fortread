@@ -50,6 +50,6 @@ app:
     enabled: false
 
   jwt:
-    secret: ${JWT_SECRET}
+    secret: ${JWT_SECRET:your-256-bit-secret-key-change-this-in-production-make-it-very-long}
     access-token-expiry: 900000      # 15 minutes -> ms
     refresh-token-expiry: 604800000  # 7 days -> ms

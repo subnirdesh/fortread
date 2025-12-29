@@ -3,7 +3,7 @@ package com.fortread.backend.auth.service.impl;
 import com.fortread.backend.auth.service.RegistrationService;
 import com.fortread.backend.common.exception.ApiException;
 import com.fortread.backend.common.service.email.EmailService;
-import com.fortread.backend.auth.service.PasswordService;
+import com.fortread.backend.auth.security.PasswordService;
 import com.fortread.backend.domain.user.entity.User;
 import com.fortread.backend.domain.user.repository.UserRepository;
 import com.fortread.backend.domain.user.entity.VerificationToken;
@@ -65,6 +65,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                 savedUser.getUserName(),
                 verificationLink
         );
+
 
         return mapper.toResponse(savedUser);
 

@@ -28,6 +28,7 @@ public interface RegistrationMapper {
     @Mapping(target = "userId", source = "id")
     @Mapping(target = "userName", source = "userName")
     @Mapping(target = "registeredAt", source = "createdAt")
+    @Mapping(target = "emailVerificationSent",ignore = true)
     RegistrationResponse toResponse(User user);
 
 

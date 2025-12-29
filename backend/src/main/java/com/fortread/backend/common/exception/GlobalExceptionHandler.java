@@ -2,8 +2,11 @@ package com.fortread.backend.common.exception;
 
 import com.fortread.backend.common.dto.ApiResponse;
 import com.fortread.backend.common.dto.ValidationError;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -75,6 +78,32 @@ public class GlobalExceptionHandler{
                 .body(response);
 
     }
+
+
+    @ExceptionHandler(Exception.class)
+    @Order(Ordered.LOWEST_PRECEDENCE)
+    public ResponseEntity<ApiResponse<Object>> handleGenericException(Exception ex) {
+        // Log the exception so you know what's happening
+        System.err.println("Unhandled exception: " + ex.getClass().getName());
+        ex.printStackTrace();
+
+        ApiResponse<Object> response = ApiResponse.error(
+                "An unexpected error occurred",
+                HttpStatus.INTERNAL_SERVER_ERROR.value()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(response);
+    }
+
+
+
+
+
+
+
+
 
 
 

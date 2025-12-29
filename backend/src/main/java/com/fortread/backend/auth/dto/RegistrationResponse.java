@@ -13,7 +13,6 @@ public record RegistrationResponse (
         Long userId,
         String userName,
         String email,
-        String message,
 
         @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
         LocalDateTime registeredAt,

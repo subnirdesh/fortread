@@ -55,7 +55,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         // 3. Verifies Password
-        if(passwordService.matches(loginRequest.password(),user.getPassword())){
+        if(!passwordService.matches(loginRequest.password(),user.getPassword())){
             throw new ApiException(
                     "Invalid email or password",
                     HttpStatus.UNAUTHORIZED
@@ -75,7 +75,7 @@ public class AuthServiceImpl implements AuthService {
                 user.getUserName(),
                 accessToken,
                 refreshToken,
-                "Login Successful"
+                "Bearer"
         );
 
     }

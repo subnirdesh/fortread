@@ -8,8 +8,8 @@ public record LoginResponse(
         String email,
         String username,
         String accessToken,   // Short-lived token (15 min)
-        String refreshToken,  // Long-lived token (7 days)
-        String message
+        String refreshToken,// Long-lived token (7 days)
+        String tokenType
 
 ) {
 }
