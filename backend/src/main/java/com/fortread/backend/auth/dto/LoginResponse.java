@@ -1,10 +1,12 @@
 package com.fortread.backend.auth.dto;
 
+import lombok.Builder;
+
 /**
  * DTO for login requests
  */
+@Builder
 public record LoginResponse(
-        Long userId,
         String email,
         String username,
         String accessToken,   // Short-lived token (15 min)
@@ -12,4 +14,5 @@ public record LoginResponse(
         String tokenType
 
 ) {
+
 }

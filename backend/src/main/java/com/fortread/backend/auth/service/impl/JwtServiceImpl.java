@@ -1,6 +1,7 @@
 package com.fortread.backend.auth.service.impl;
 
 import com.fortread.backend.auth.service.JwtService;
+import com.fortread.backend.domain.user.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
@@ -34,17 +35,14 @@ public class JwtServiceImpl implements JwtService {
     private long refreshTokenExpiry;
 
     /**
-     *Generates access token (short-lived, 15 minutes)
-     *
-     * @param userDetails the
-     * @return the access token string
+     *Generates access token from User entity (for OAuth flow)
      */
     @Override
-    public String generateAccessToken(UserDetails userDetails) {
-        Map<String,Object> extraClaims = new HashMap<>();
-        return buildToken(extraClaims,userDetails,accessTokenExpiry);
-
-
+    public String generateAccessToken(User user) {
+        Map<String, Object> extraClaims = new HashMap<>();
+        extraClaims.put("email",user.getEmail());
+        extraClaims.put("role",user.getRole());
+        return buildToken(extraClaims,user.getEmail(),accessTokenExpiry);
     }
 
     /**
@@ -52,22 +50,22 @@ public class JwtServiceImpl implements JwtService {
      * Used to get new access tokens when they expire
      */
     @Override
-    public String generateRefreshToken(UserDetails userDetails) {
+    public String generateRefreshToken(User user) {
         Map<String, Object> extraClaims = new HashMap<>();
-        return buildToken(extraClaims, userDetails, refreshTokenExpiry);
+        return buildToken(extraClaims,user.getEmail(),refreshTokenExpiry);
 
     }
 
 
     /**
-     *  Build JWT token with claims
+     *  Builds JWT token with claims
      */
-    private String buildToken(Map<String,Object> extraClaims, UserDetails userDetails,
+    private String buildToken(Map<String,Object> extraClaims, String subject,
                               long expiration){
 
         return Jwts.builder()
                 .claims(extraClaims)
-                .subject(userDetails.getUsername())
+                .subject(subject)
                 .issuedAt(new Date(System.currentTimeMillis()))
                 .expiration(new Date(System.currentTimeMillis()+expiration))
                 .signWith(getSigningKey())
@@ -78,8 +76,7 @@ public class JwtServiceImpl implements JwtService {
     /**
      * Extracts username (email) from token
      */
-    public String extractUserName(String token){
-        return extractClaim(token,Claims::getSubject);
+    public String extractUserName(String token){ return extractClaim(token,Claims::getSubject);
     }
 
     /**
@@ -121,9 +118,9 @@ public class JwtServiceImpl implements JwtService {
      * Checks if token belongs to user and hasn't expired
      *
      */
-    public boolean isTokenValid(String token,UserDetails userDetails){
+    public boolean isTokenValid(String token,User user){
         final String userName=extractUserName(token);
-        return (userName.equals(userDetails.getUsername())) && !isTokenExpired(token);
+        return (userName.equals(user.getEmail())) && !isTokenExpired(token);
 
     }
 

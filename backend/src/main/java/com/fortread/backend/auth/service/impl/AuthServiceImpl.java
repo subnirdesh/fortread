@@ -1,82 +1,112 @@
 package com.fortread.backend.auth.service.impl;
 
-import com.fortread.backend.auth.dto.LoginRequest;
+
 import com.fortread.backend.auth.dto.LoginResponse;
-import com.fortread.backend.auth.security.CustomUserDetailsService;
-import com.fortread.backend.auth.security.PasswordService;
 import com.fortread.backend.auth.service.AuthService;
 import com.fortread.backend.auth.service.JwtService;
-import com.fortread.backend.common.exception.ApiException;
+import com.fortread.backend.domain.user.entity.RefreshToken;
 import com.fortread.backend.domain.user.entity.User;
+import com.fortread.backend.domain.user.enums.AuthProvider;
+import com.fortread.backend.domain.user.enums.Role;
+import com.fortread.backend.domain.user.repository.RefreshTokenRepository;
 import com.fortread.backend.domain.user.repository.UserRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
-    private final UserRepository userRepository;
-    private final PasswordService passwordService;
+    private final  UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final JwtService jwtService;
-    private final CustomUserDetailsService customUserDetailsService;
 
+    /**
+     * Processes OAuth2 user - creates or updates user
+     */
+    @Override
+    public LoginResponse processOAuthUser(OAuth2User oAuth2User) {
+
+        String email= oAuth2User.getAttribute("email");
+        String name=oAuth2User.getAttribute("name");
+        String googleId=oAuth2User.getAttribute("sub");
+
+        // Finding or else creating  user
+        User user = userRepository.findByEmail(email)
+                .orElseGet(() -> createNewUser(email, name, googleId));
+
+        // saving user
+        userRepository.save(user);
+
+        // Generating access and refresh token
+        String accessToken= jwtService.generateAccessToken(user);
+        String refreshToken=jwtService.generateRefreshToken(user);
+
+        // saving refresh token
+        saveRefreshToken(user,refreshToken);
+
+        // returning both tokens
+
+
+        return LoginResponse.builder()
+                .email(user.getEmail())
+                .username(user.getUserName())
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .build();
+
+    }
+
+    @Override
+    public Map<String, String> refreshAccessToken(String refreshTokenStr) {
+
+        //Finding refresh token in database
+
+    }
+
+    @Override
+    public void logout(String email) {
+
+    }
 
 
     /**
-     * Login user with email and password
-     * Returns JWT tokens on success
-     *
-     * @param loginRequest
-     * @return
+     * Creates new OAuth user
      */
+    private User createNewUser(String email, String name, String googleId) {
+        User user= new User();
+        user.setEmail(email);
+        user.setUserName(name);
+        user.setProvider(AuthProvider.GOOGLE);
+        user.setProviderId(googleId);
+        user.setRole(Role.USER);
+        user.setLastLogin(LocalDateTime.now());
 
-    @Transactional
-    @Override
-    public LoginResponse login(LoginRequest loginRequest) {
-
-        // 1. Finds the user by email
-        User user=userRepository.findByEmail(loginRequest.email())
-                .orElseThrow(()-> new ApiException(
-                        "Invalid email or password",
-                        HttpStatus.BAD_REQUEST
-                ));
-
-        // 2. Checks if user is verified
-        if(!user.isEnabled()){
-            throw new ApiException(
-                    "Please verify your email before logging in. " +
-                            "Check your inbox for verification link.",
-                    HttpStatus.UNAUTHORIZED
-            );
-        }
-
-        // 3. Verifies Password
-        if(!passwordService.matches(loginRequest.password(),user.getPassword())){
-            throw new ApiException(
-                    "Invalid email or password",
-                    HttpStatus.UNAUTHORIZED
-            );
-        }
-
-        // 4. Creates UserDetails for JWT generation
-        UserDetails userDetails=customUserDetailsService.loadUserByUsername(user.getEmail());
-
-        // 5. Generates JWT tokens
-        String accessToken = jwtService.generateAccessToken(userDetails);
-        String refreshToken = jwtService.generateRefreshToken(userDetails);
-
-        return new LoginResponse(
-                user.getId(),
-                user.getEmail(),
-                user.getUserName(),
-                accessToken,
-                refreshToken,
-                "Bearer"
-        );
-
+        return userRepository.save(user);
     }
+
+
+    /**
+     * Save refresh token to database
+     */
+    private void saveRefreshToken(User user,String token){
+
+        refreshTokenRepository.deleteByUser(user);
+
+        RefreshToken refreshToken=RefreshToken.builder()
+                .token(token)
+                .user(user)
+                .expiryDate(LocalDateTime.now().plusDays(7))
+                .build();
+
+        refreshTokenRepository.save(refreshToken);
+    }
+
+
 }
