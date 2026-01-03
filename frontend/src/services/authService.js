@@ -1,36 +1,59 @@
-const API_URL = "http://localhost:8080/api/auth"
+import apiClient from "./apiClient";
 
-export async function login(data) {
-  const res = await fetch(`${API_URL}/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  })
+const AUTH_API= '/auth';
 
-  const json = await res.json()
+const authService={
+  //Redirecting to GOogle OAuth
+  loginWithGoogle : () => {
+    window.location.href = 'http://localhost:8080/oauth2/authorization/google'; 
+  },
 
-  if (!res.ok) {
-    throw new Error(json.message || "Login failed")
-  }
+  // Handling OAuth callback (extracting tokens form URL)
+  handleOAuthCallBack: (searchParams) => {
+    const accessToken=searchParams.get('accessToken');
+    const refreshToken =searchParams.get('refreshToken');
+    const email = searchParams.get('email');
+    const userName= searchParams.get('userName');
 
-  // Save JWT
-  localStorage.setItem("accessToken", json.data.accessToken)
 
-  return json
-}
+    if(accessToken && refreshToken){
+      localStorage.setItem('accessToken',accessToken);
+      localStorage.setItem('refreshToken',refreshToken);
+      localStorage.setItem('email',email);
+      localStorage.setItem('userName',userName);
+      return true;
+    }
+    return false
+  },
 
-export async function register(data) {
-  const res = await fetch(`${API_URL}/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  })
 
-  const json = await res.json()
+  // Logout 
+  logout: async() => {
+    try{
+      await apiClient.post('${AUTH_API}/logout');
+    }catch(error){
+      console.error('Logout error: ', error);
+    }finally{
+      localStorage.clear();
+      window.location.href= '/login';
+    }
+  },
 
-  if (!res.ok) {
-    throw new Error(json.message || "Registration failed")
-  }
+  
+  // Checks if user is authenticated 
+  isAuthenticated : () => {
+    return !!localStorage.getItem('accessToken');
+  },
 
-  return json
-}
+  // Get current user info
+  getCurrentUser: () => {
+    return {
+      email: localStorage.getItem('email'),
+      userName: localStorage.getItem('userName'),
+    };
+  },
+
+};
+
+
+export default authService
