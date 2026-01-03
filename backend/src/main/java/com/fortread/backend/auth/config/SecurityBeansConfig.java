@@ -65,7 +65,9 @@ public class SecurityBeansConfig {
                         .requestMatchers(
                                 "/api/auth/**",
                                 "/oauth2/**",
-                                "/login/oauth2/**"
+                                "/login/oauth2/**",
+                                "/api/books/search/**"
+
                         ).permitAll() // login register
 
                         // All other endpoints require authentication

@@ -49,7 +49,10 @@ app:
     access-token-expiry: 900000      # 15 minutes -> ms
     refresh-token-expiry: 604800000  # 7 days -> ms
 
-  app:
-    oauth2:
-      redirect-uri: http://localhost:5173/oauth2/redirect
-      failure-uri: http://localhost:5173/login
+  oauth2:
+    redirect-uri: http://localhost:5173/oauth2/redirect
+    failure-uri: http://localhost:5173/login
+
+  google-books:
+    base-url: https://www.googleapis.com/books/v1
+    api-key: ${GOOGLE_BOOKS_API_KEY:} # Optional
