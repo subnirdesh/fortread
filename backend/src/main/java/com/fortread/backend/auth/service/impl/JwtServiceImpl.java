@@ -3,7 +3,6 @@ package com.fortread.backend.auth.service.impl;
 import com.fortread.backend.auth.service.JwtService;
 import com.fortread.backend.domain.user.entity.User;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -76,12 +75,14 @@ public class JwtServiceImpl implements JwtService {
     /**
      * Extracts username (email) from token
      */
+    @Override
     public String extractUserName(String token){ return extractClaim(token,Claims::getSubject);
     }
 
     /**
      * Extracts expiration date from token
      */
+    @Override
     public Date extractExpiration(String token){
         return extractClaim(token,Claims::getExpiration);
     }
@@ -89,6 +90,7 @@ public class JwtServiceImpl implements JwtService {
     /**
      * Extracts specific claim from token
      */
+    @Override
     public <T> T extractClaim(String token, Function<Claims,T> claimsResolver){
         final Claims claims=extractAllClaims(token);
         return claimsResolver.apply(claims);
@@ -109,19 +111,36 @@ public class JwtServiceImpl implements JwtService {
      * Checks if token is expired
      *
      */
-   public boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-   }
+    @Override
+    public boolean isTokenExpired(String token) {
+        try {
+            Date expiration = extractExpiration(token);
+            return expiration.before(new Date());
+        } catch (io.jsonwebtoken.ExpiredJwtException e) {
+            return true; // token is expired
+        }
+    }
 
     /**
      * Validates token
      * Checks if token belongs to user and hasn't expired
      *
      */
+    @Override
     public boolean isTokenValid(String token,User user){
         final String userName=extractUserName(token);
         return (userName.equals(user.getEmail())) && !isTokenExpired(token);
 
+    }
+
+
+    /**
+     * Validate token against UserDetails
+     */
+    @Override
+    public boolean isTokenValid(String token, UserDetails userDetails) {
+        final String userName = extractUserName(token);
+        return (userName.equals(userDetails.getUsername())) && !isTokenExpired(token);
     }
 
     /**

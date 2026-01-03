@@ -19,7 +19,5 @@ public interface JwtService {
     <T> T extractClaim(String token, Function<Claims,T> claimsResolver);
     boolean isTokenExpired(String token);
     boolean isTokenValid(String token,User user);
-
-
-
+    boolean isTokenValid(String token, UserDetails userDetails);
 }

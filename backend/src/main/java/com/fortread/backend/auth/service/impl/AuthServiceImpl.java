@@ -4,18 +4,22 @@ package com.fortread.backend.auth.service.impl;
 import com.fortread.backend.auth.dto.LoginResponse;
 import com.fortread.backend.auth.service.AuthService;
 import com.fortread.backend.auth.service.JwtService;
+import com.fortread.backend.common.exception.ApiException;
 import com.fortread.backend.domain.user.entity.RefreshToken;
 import com.fortread.backend.domain.user.entity.User;
 import com.fortread.backend.domain.user.enums.AuthProvider;
 import com.fortread.backend.domain.user.enums.Role;
 import com.fortread.backend.domain.user.repository.RefreshTokenRepository;
 import com.fortread.backend.domain.user.repository.UserRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -40,6 +44,8 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseGet(() -> createNewUser(email, name, googleId));
 
+        user.setLastLogin(LocalDateTime.now());
+
         // saving user
         userRepository.save(user);
 
@@ -63,16 +69,54 @@ public class AuthServiceImpl implements AuthService {
 
     }
 
+    /**
+     * Refresh access token using refresh token
+     */
     @Override
+    @Transactional
     public Map<String, String> refreshAccessToken(String refreshTokenStr) {
 
         //Finding refresh token in database
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(refreshTokenStr)
+                .orElseThrow(() -> new ApiException(
+                        "Invalid refresh token",
+                        HttpStatus.UNAUTHORIZED
+                ));
 
+        // Checking for expiration
+        if (refreshToken.isExpired()) {
+            refreshTokenRepository.delete(refreshToken);
+            throw new ApiException(
+                    "Refresh token expired. Please login again.",
+                    HttpStatus.UNAUTHORIZED
+            );
+        }
+
+
+            // Generate new access token
+            User user = refreshToken.getUser();
+            String newAccessToken = jwtService.generateAccessToken(user);
+
+            Map<String, String> response = new HashMap<>();
+            response.put("accessToken", newAccessToken);
+
+            return response;
     }
 
+
+    /**
+     * Logouts user - invalidating refresh token
+     */
     @Override
     public void logout(String email) {
+        User user=userRepository.findByEmail(email)
+                .orElseThrow(() -> new ApiException(
+                "User not found",
+                HttpStatus.NOT_FOUND
+        ));
 
+        // Deleting all refresh tokens for this user
+        refreshTokenRepository.deleteByUser(user);
     }
 
 
@@ -86,6 +130,7 @@ public class AuthServiceImpl implements AuthService {
         user.setProvider(AuthProvider.GOOGLE);
         user.setProviderId(googleId);
         user.setRole(Role.USER);
+        user.setAccountLocked(false);
         user.setLastLogin(LocalDateTime.now());
 
         return userRepository.save(user);
@@ -95,9 +140,14 @@ public class AuthServiceImpl implements AuthService {
     /**
      * Save refresh token to database
      */
-    private void saveRefreshToken(User user,String token){
+    @Override
+    @Transactional
+    public void saveRefreshToken(User user, String token){
 
-        refreshTokenRepository.deleteByUser(user);
+        List<RefreshToken> existingTokens = refreshTokenRepository.findAllByUser(user);
+        if (!existingTokens.isEmpty()) {
+            refreshTokenRepository.deleteAll(existingTokens);
+        }
 
         RefreshToken refreshToken=RefreshToken.builder()
                 .token(token)

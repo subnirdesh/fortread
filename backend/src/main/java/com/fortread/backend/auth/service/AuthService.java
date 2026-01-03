@@ -14,6 +14,5 @@ public interface AuthService {
     LoginResponse processOAuthUser(OAuth2User oAuth2User);
     Map<String, String> refreshAccessToken(String refreshTokenStr);
     void logout(String email);
-
-
+    void saveRefreshToken(User user, String token);
 }

@@ -43,11 +43,15 @@ public class User extends BaseEntity {
     @Column(name = "provider", nullable = false)
     private AuthProvider provider=AuthProvider.GOOGLE;
 
-    @Column(name = "provider_id")
+    @Column(name = "provider_id",nullable = false)
     private String providerId;
 
     @Column(name = "last_login")
     private LocalDateTime lastLogin;
+
+    @Column(name = "account_locked", nullable = false)
+    private boolean accountLocked = false;
+
 
 
     @Override
