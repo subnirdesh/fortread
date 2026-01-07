@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
+import Landing from './pages/Landing';
 import OAuth2Redirect from './pages/OAuth2Redirect';
 import Dashboard from './pages/Dashboard';
 import authService from './services/authService';
@@ -18,6 +19,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/oauth2/redirect" element={<OAuth2Redirect />} />
 
@@ -27,17 +29,6 @@ function App() {
             <ProtectedRoute>
               <Dashboard />
             </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/"
-          element={
-            authService.isAuthenticated() ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <Navigate to="/login" replace />
-            )
           }
         />
       </Routes>
