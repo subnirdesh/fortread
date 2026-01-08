@@ -17,7 +17,7 @@ apiClient.interceptors.request.use(
     (config) => {
         const token=localStorage.getItem('accessToken');
         if(token){
-            config.headers.Authorization= 'Bearer ${token}';
+            config.headers.Authorization= `Bearer ${token}`;
         }
         return config;
     },
@@ -48,14 +48,14 @@ apiClient.interceptors.response.use(
                 localStorage.setItem('accessToken',accessToken);
 
                 //Retrying original request w/ new token
-                originalRequest.headers.Authorization='Bearer ${accessToken}';
+                originalRequest.headers.Authorization=`Bearer ${accessToken}`;
                 return apiClient(originalRequest);
 
             }catch(refreshError){
 
                 // Refresh failed, logging out user 
                 localStorage.clear();
-                window.localStorage.href='/login';
+                window.location.href='/login';
                 return Promise.reject(refreshError);
             }
         }

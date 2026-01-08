@@ -5,7 +5,8 @@ import Landing from './pages/Landing';
 import OAuth2Redirect from './pages/OAuth2Redirect';
 import Dashboard from './pages/Dashboard';
 import authService from './services/authService';
-
+import BookSearch from './pages/BookSearch'
+import BookDetail from './pages/BookDetail'
 
 const ProtectedRoute =({ children }) => {
   if(!authService.isAuthenticated()){
@@ -31,6 +32,31 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        {/* Book Routes */}
+        <Route path="/books/search" element={<BookSearch />} />
+
+        <Route
+          path="/books/:googleBooksId"
+          element={
+            <ProtectedRoute>
+              <BookDetail />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/"
+          element={
+            authService.isAuthenticated() ? (
+              <Navigate to="/dashboard" replace />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+
+
       </Routes>
     </BrowserRouter>
   );

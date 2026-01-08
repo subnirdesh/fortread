@@ -34,7 +34,7 @@ const Header = ({ className, variant = 'solid' }) => {
                 </Button>
               </Link>
               <Link to="/login">
-                <Button className="bg-gradient-to-r from-purple-600 via-pink-500 to-blue-500 text-sm font-semibold text-white shadow-lg shadow-purple-500/30 hover:shadow-xl hover:shadow-purple-500/40 hover:scale-105 transition-all">
+                <Button className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:shadow-indigo-500/35 hover:scale-105 transition-all">
                   Get started
                 </Button>
               </Link>
