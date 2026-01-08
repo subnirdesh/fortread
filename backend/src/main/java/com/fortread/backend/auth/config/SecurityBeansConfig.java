@@ -64,6 +64,7 @@ public class SecurityBeansConfig {
                         //Public endpoints
                         .requestMatchers(
                                 "/api/auth/**",
+                                "/api/public/**",  // Public landing page endpoints
                                 "/oauth2/**",
                                 "/login/oauth2/**",
                                 "/api/books/search/**"

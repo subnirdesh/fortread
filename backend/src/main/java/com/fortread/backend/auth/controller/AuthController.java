@@ -2,6 +2,7 @@ package com.fortread.backend.auth.controller;
 
 
 import com.fortread.backend.auth.dto.LoginResponse;
+import com.fortread.backend.auth.dto.RefreshTokenRequest;
 import com.fortread.backend.auth.service.AuthService;
 import com.fortread.backend.common.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +42,7 @@ public class AuthController {
      * Refresh access token endpoint
      */
     @PostMapping("/refresh")
-    public ResponseEntity<ApiResponse<Map<String,String>>>  refreshToken(@RequestBody String refreshToken){
+    public ResponseEntity<ApiResponse<Map<String,String>>>  refreshToken(@RequestBody RefreshTokenRequest refreshToken){
 
         Map<String,String> tokenResponse=authService.refreshAccessToken(refreshToken);
 

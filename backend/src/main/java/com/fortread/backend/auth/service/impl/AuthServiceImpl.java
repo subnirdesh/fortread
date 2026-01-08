@@ -2,6 +2,7 @@ package com.fortread.backend.auth.service.impl;
 
 
 import com.fortread.backend.auth.dto.LoginResponse;
+import com.fortread.backend.auth.dto.RefreshTokenRequest;
 import com.fortread.backend.auth.service.AuthService;
 import com.fortread.backend.auth.service.JwtService;
 import com.fortread.backend.common.exception.ApiException;
@@ -74,10 +75,10 @@ public class AuthServiceImpl implements AuthService {
      */
     @Override
     @Transactional
-    public Map<String, String> refreshAccessToken(String refreshTokenStr) {
+    public Map<String, String> refreshAccessToken(RefreshTokenRequest refreshTokenRequest) {
 
         //Finding refresh token in database
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(refreshTokenStr)
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(refreshTokenRequest.refreshToken())
                 .orElseThrow(() -> new ApiException(
                         "Invalid refresh token",
                         HttpStatus.UNAUTHORIZED

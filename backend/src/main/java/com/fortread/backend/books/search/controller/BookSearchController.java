@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
  * -
  */
 @RestController
-@RequestMapping("/api/books/search")
+@RequestMapping("/api/books")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "http://localhost:5173")
 public class BookSearchController {
@@ -34,7 +34,7 @@ public class BookSearchController {
  * Search for books
  */
 
- @GetMapping
+ @GetMapping("/search")
     public ResponseEntity<ApiResponse<BookSearchResponse>> searchBooks(
             @RequestParam(name="q") String query,
             @RequestParam(name="page",defaultValue = "0") int page,
