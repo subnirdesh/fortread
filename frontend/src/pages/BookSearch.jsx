@@ -3,36 +3,42 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import bookService from '../services/bookSearchService';
 import authService from '../services/authService';
 
+
 /**
- * Book Search Page
- * 
- * Features:
- * - Search bar
- * - Loading state
- * - Results grid
- * - Pagination
- * - Navigate to book details
+ * Book Search Page with Filters and Sorting
  */
 const BookSearch = () => {
-  // State management
-  const [query, setQuery] = useState('');                    // What user types
-  const [books, setBooks] = useState([]);                    // Search results
-  const [loading, setLoading] = useState(false);             // Is searching?
-  const [error, setError] = useState(null);                  // Error message
-  const [totalResults, setTotalResults] = useState(0);       // Total books found
-  const [currentPage, setCurrentPage] = useState(0);         // Current page number
-  const [hasSearched, setHasSearched] = useState(false);     // Has user searched yet?
-  
+  // Search state
+  const [query, setQuery] = useState('');
+  const [books, setBooks] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [hasSearched, setHasSearched] = useState(false);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+
+  // Filter state
+  const [searchType, setSearchType] = useState('ALL');
+  const [category, setCategory] = useState('');
+  const [sortOrder, setSortOrder] = useState('RELEVANCE');
+
   const navigate = useNavigate();
 
   /**
-   * Handles search
-   * 
-   * 
-   * @param {number} page - Page number to fetch
+   * Perform search with current filters
    */
   const handleSearch = async (page = 0) => {
     // Validation
@@ -41,33 +47,42 @@ const BookSearch = () => {
       return;
     }
 
-    // Set tingloading state
     setLoading(true);
     setError(null);
     setHasSearched(true);
 
     try {
-      // Calling backend API
-      const results = await bookService.searchBooks(query, page, 12);
-      
-      // Updating state with results
-      setBooks(results.books || []);
-      setTotalResults(results.totalResults);
-      setCurrentPage(results.currentPage);
-      
+      // Build filters object
+      const filters = {
+        searchType: searchType,
+        sortOrder: sortOrder
+      };
+
+      // Add category only if selected
+      if (category) {
+        filters.category = category;
+      }
+
+      // Call API with filters
+      const results = await bookService.searchBooks(query, page, 12, filters);
+
+      // Update state
+      setBooks(results.items || []);
+      setCurrentPage(results.page);
+      setTotalPages(results.totalPages);
+      setTotalElements(results.totalElements);
+
     } catch (err) {
-      // Handling error
       console.error('Search failed:', err);
       setError('Failed to search books. Please try again.');
       setBooks([]);
     } finally {
-      // Always stopping loading (success or failure)
       setLoading(false);
     }
   };
 
   /**
-   * Handling Enter key press in search box
+   * Handle Enter key in search box
    */
   const handleKeyPress = (e) => {
     if (e.key === 'Enter') {
@@ -76,14 +91,25 @@ const BookSearch = () => {
   };
 
   /**
-   * Navigating to next page
+   * Reset filters to defaults
    */
-  const handleNextPage = () => {
-    handleSearch(currentPage + 1);
+  const handleResetFilters = () => {
+    setSearchType('ALL');
+    setCategory('');
+    setSortOrder('RELEVANCE');
   };
 
   /**
-   * Navigating to previous page
+   * Navigate to next page
+   */
+  const handleNextPage = () => {
+    if (currentPage < totalPages - 1) {
+      handleSearch(currentPage + 1);
+    }
+  };
+
+  /**
+   * Navigate to previous page
    */
   const handlePrevPage = () => {
     if (currentPage > 0) {
@@ -92,7 +118,7 @@ const BookSearch = () => {
   };
 
   /**
-   * Navigateingto book detail page
+   * Navigate to book detail page
    */
   const handleBookClick = (googleBooksId) => {
     navigate(`/books/${googleBooksId}`);
@@ -139,7 +165,7 @@ const BookSearch = () => {
             <div>
               <h2 className="text-4xl font-light text-white mb-2">Discover Books</h2>
               <p className="text-zinc-400 text-sm">
-                Search millions of books from Google Books
+                Search millions of books with advanced filters
               </p>
             </div>
 
@@ -169,6 +195,99 @@ const BookSearch = () => {
                 )}
               </Button>
             </div>
+
+            {/* Filters Row */}
+            <Card className="border-zinc-800 bg-zinc-900/50 backdrop-blur-sm p-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="text-sm text-zinc-400 font-light">Filters:</div>
+
+                {/* Search Type Filter */}
+                <div className="flex items-center gap-2">
+                  <label className="text-sm text-zinc-500">Search in:</label>
+                  <Select value={searchType} onValueChange={setSearchType}>
+                    <SelectTrigger className="w-32 h-9 bg-zinc-800 border-zinc-700 text-white text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-zinc-800 border-zinc-700">
+                      <SelectItem value="ALL" className="text-white hover:bg-zinc-700">
+                        All Fields
+                      </SelectItem>
+                      <SelectItem value="TITLE" className="text-white hover:bg-zinc-700">
+                        Title
+                      </SelectItem>
+                      <SelectItem value="AUTHOR" className="text-white hover:bg-zinc-700">
+                        Author
+                      </SelectItem>
+                      <SelectItem value="ISBN" className="text-white hover:bg-zinc-700">
+                        ISBN
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Category Filter */}
+                <div className="flex items-center gap-2">
+                  <label className="text-sm text-zinc-500">Category:</label>
+                  <Select value={category} onValueChange={setCategory}>
+                    <SelectTrigger className="w-40 h-9 bg-zinc-800 border-zinc-700 text-white text-sm">
+                      <SelectValue placeholder="All Categories" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-zinc-800 border-zinc-700">
+                      <SelectItem value="fiction" className="text-white hover:bg-zinc-700">
+                        Fiction
+                      </SelectItem>
+                      <SelectItem value="computers" className="text-white hover:bg-zinc-700">
+                        Computers
+                      </SelectItem>
+                      <SelectItem value="business" className="text-white hover:bg-zinc-700">
+                        Business
+                      </SelectItem>
+                      <SelectItem value="science" className="text-white hover:bg-zinc-700">
+                        Science
+                      </SelectItem>
+                      <SelectItem value="history" className="text-white hover:bg-zinc-700">
+                        History
+                      </SelectItem>
+                      <SelectItem value="biography" className="text-white hover:bg-zinc-700">
+                        Biography
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Sort Order */}
+                <div className="flex items-center gap-2">
+                  <label className="text-sm text-zinc-500">Sort by:</label>
+                  <Select value={sortOrder} onValueChange={setSortOrder}>
+                    <SelectTrigger className="w-36 h-9 bg-zinc-800 border-zinc-700 text-white text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-zinc-800 border-zinc-700">
+                      <SelectItem value="RELEVANCE" className="text-white hover:bg-zinc-700">
+                        Relevance
+                      </SelectItem>
+                      <SelectItem value="NEWEST" className="text-white hover:bg-zinc-700">
+                        Newest First
+                      </SelectItem>
+                      <SelectItem value="OLDEST" className="text-white hover:bg-zinc-700">
+                        Oldest First
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Reset Filters Button */}
+                {(searchType !== 'ALL' || category || sortOrder !== 'RELEVANCE') && (
+                  <Button
+                    onClick={handleResetFilters}
+                    variant="ghost"
+                    className="h-9 text-zinc-400 hover:text-white text-sm font-light"
+                  >
+                    Reset Filters
+                  </Button>
+                )}
+              </div>
+            </Card>
           </div>
 
           {/* Error Message */}
@@ -182,18 +301,18 @@ const BookSearch = () => {
           {hasSearched && !loading && !error && (
             <div className="flex items-center justify-between">
               <p className="text-zinc-400 text-sm">
-                {totalResults > 0 ? (
+                {totalElements > 0 ? (
                   <>
-                    Found <span className="text-white font-medium">{totalResults.toLocaleString()}</span> results
+                    Found <span className="text-white font-medium">{totalElements.toLocaleString()}</span> results
                     {query && <> for "<span className="text-white">{query}</span>"</>}
                   </>
                 ) : (
                   <>No books found for "{query}"</>
                 )}
               </p>
-              {totalResults > 0 && (
+              {totalElements > 0 && (
                 <p className="text-zinc-500 text-xs">
-                  Page {currentPage + 1} of {Math.ceil(totalResults / 12)}
+                  Page {currentPage + 1} of {totalPages}
                 </p>
               )}
             </div>
@@ -227,11 +346,6 @@ const BookSearch = () => {
                           src={book.coverImage}
                           alt={book.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                          onError={(e) => {
-                            // Fallback if image fails to load
-                            e.target.style.display = 'none';
-                            e.target.parentElement.classList.add('flex', 'items-center', 'justify-center');
-                          }}
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
@@ -268,7 +382,7 @@ const BookSearch = () => {
               </div>
 
               {/* Pagination */}
-              {totalResults > 12 && (
+              {totalPages > 1 && (
                 <div className="flex justify-center items-center gap-4 pt-4">
                   <Button
                     onClick={handlePrevPage}
@@ -286,12 +400,12 @@ const BookSearch = () => {
                     <span>Page</span>
                     <span className="text-white font-medium">{currentPage + 1}</span>
                     <span>of</span>
-                    <span className="text-white font-medium">{Math.ceil(totalResults / 12)}</span>
+                    <span className="text-white font-medium">{totalPages}</span>
                   </div>
 
                   <Button
                     onClick={handleNextPage}
-                    disabled={(currentPage + 1) * 12 >= totalResults}
+                    disabled={currentPage >= totalPages - 1}
                     variant="outline"
                     className="border-zinc-700 bg-zinc-800/50 hover:bg-zinc-800 text-white font-light disabled:opacity-30 disabled:cursor-not-allowed"
                   >
@@ -305,7 +419,7 @@ const BookSearch = () => {
             </>
           )}
 
-          {/* Empty State (No Results) */}
+          {/* Empty State */}
           {!loading && hasSearched && books.length === 0 && !error && (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="w-16 h-16 rounded-full bg-zinc-800 flex items-center justify-center mb-4">
@@ -325,12 +439,12 @@ const BookSearch = () => {
               </div>
               <h3 className="text-xl font-light text-white mb-2">No books found</h3>
               <p className="text-zinc-400 text-sm text-center max-w-md">
-                Try searching with different keywords or check your spelling
+                Try adjusting your filters or searching with different keywords
               </p>
             </div>
           )}
 
-          {/* Initial State (Before Search) */}
+          {/* Initial State */}
           {!loading && !hasSearched && (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="w-20 h-20 rounded-full bg-zinc-800 flex items-center justify-center mb-4">
@@ -350,7 +464,7 @@ const BookSearch = () => {
               </div>
               <h3 className="text-2xl font-light text-white mb-2">Start exploring</h3>
               <p className="text-zinc-400 text-sm text-center max-w-md">
-                Search for your next favorite book by title, author, or ISBN
+                Search for your next favorite book using our advanced filters
               </p>
             </div>
           )}
@@ -362,3 +476,4 @@ const BookSearch = () => {
 };
 
 export default BookSearch;
+

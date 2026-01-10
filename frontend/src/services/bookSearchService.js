@@ -19,18 +19,45 @@ const bookService={
    * @returns {Promise<BookSearchResponse>}
    */
 
-    searchBooks: async(query,page=0,size=12)=>{
+    searchBooks: async(query,page=0,size=12,filters = {})=>{
 
         try{
-            const response=await apiClient.get('books/search',{
-                params:{
-                    q:query,
-                    page:page,
-                    size:size
-                }
-            });
 
-            return response.data.data
+            //Buidling query paramters
+            const params={
+                q:query,
+                page:page,
+                size:size
+            };
+
+            // Adding filters if provided:
+            if(filters.searchType){
+                params.searchType=filters.searchType;
+            }
+
+            if(filters.category){
+                params.category=filters.category
+            }
+
+            if(filters.sortOrder){
+                params.sortOrder=filters.sortOrder
+            }
+
+            const response = await apiClient.get(`/books/search`, { params });
+            
+
+            const data =response.data.data;
+
+            return {
+            items: data.items,               // the book array
+            page: data.page,                   // current page
+            size: data.size,                   // page size
+            totalElements: data.totalElements, // total results
+            totalPages: data.totalPages,       // total pages
+            last: data.last,                   // is last page
+            hasNext: !data.last,               
+            hasPrevious: data.page > 0,       
+        };
 
         }catch(error){
             console.error("Error searching books: ",error)

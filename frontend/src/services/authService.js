@@ -30,7 +30,7 @@ const authService={
   // Logout 
   logout: async() => {
     try{
-      await apiClient.post('${AUTH_API}/logout');
+      await apiClient.post(`${AUTH_API}/logout`);
     }catch(error){
       console.error('Logout error: ', error);
     }finally{
