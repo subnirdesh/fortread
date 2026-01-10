@@ -4,6 +4,7 @@ import com.fortread.backend.auth.security.CustomUserDetailsService;
 import com.fortread.backend.auth.security.JwtAuthenticationFilter;
 import com.fortread.backend.auth.security.OAuth2FailureHandler;
 import com.fortread.backend.auth.security.OAuth2SuccessHandler;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -50,6 +51,15 @@ public class SecurityBeansConfig {
 
                 // CORS configuration
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
+
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(
+                                (request, response, authException) ->
+                                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized")
+                        )
+                )
+
 
 
                 // Configure OAuth2 login
