@@ -3,6 +3,7 @@ package com.fortread.backend.common.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 import lombok.Getter;
+import org.hibernate.query.Page;
 
 import java.time.LocalDateTime;
 

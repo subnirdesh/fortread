@@ -1,6 +1,7 @@
 package com.fortread.backend.integration.googlebooks.client;
 
 
+import com.fortread.backend.books.search.dto.BookSearchRequest;
 import com.fortread.backend.integration.googlebooks.dto.GoogleBookItem;
 import com.fortread.backend.integration.googlebooks.dto.GoogleBooksApiResponse;
 
@@ -10,6 +11,8 @@ import com.fortread.backend.integration.googlebooks.dto.GoogleBooksApiResponse;
 public interface GoogleBooksClient {
 
 
-    GoogleBooksApiResponse searchBooks(String query, int maxResults, int startIndex);
+
+    GoogleBooksApiResponse searchBooks(BookSearchRequest bookSearchRequest, int page, int size);
+
     GoogleBookItem getBookById(String volumeId);
 }

@@ -1,6 +1,5 @@
 package com.fortread.backend.books.search.dto;
 
-import com.fortread.backend.integration.googlebooks.dto.GoogleBookItem;
 import lombok.Builder;
 import lombok.Data;
 
@@ -13,16 +12,8 @@ import java.util.List;
 
 @Data
 @Builder
-public class BookSearchResponse {
+public class BookSearchItemResponse {
 
-    private int totalResults;
-    private int currentPage;
-    private int pageSize;
-    private List<BookItem> books;
-
-    @Data
-    @Builder
-    public static class BookItem {
         private String googleBooksId;
         private String title;
         private List<String> authors;
@@ -33,7 +24,8 @@ public class BookSearchResponse {
         private String isbn;
         private Integer pageCount;
         private List<String> categories;
-        private boolean isSaved; // Is this book saved by current user?
+        private boolean isSaved; //  TODO:Is this book saved by current user?
     }
 
-}
+
+

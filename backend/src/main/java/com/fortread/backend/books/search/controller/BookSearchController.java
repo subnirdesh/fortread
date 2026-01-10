@@ -2,14 +2,18 @@ package com.fortread.backend.books.search.controller;
 
 import com.fortread.backend.auth.security.CustomUserDetailsService;
 import com.fortread.backend.books.search.dto.BookDetailResponse;
-import com.fortread.backend.books.search.dto.BookSearchResponse;
+import com.fortread.backend.books.search.dto.BookSearchItemResponse;
+import com.fortread.backend.books.search.dto.BookSearchRequest;
 import com.fortread.backend.books.search.service.BookSearchService;
 import com.fortread.backend.common.dto.ApiResponse;
+import com.fortread.backend.common.pagination.PageRequest;
+import com.fortread.backend.common.pagination.PageResponse;
+import com.fortread.backend.common.pagination.PageUtils;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.*;
@@ -35,19 +39,33 @@ public class BookSearchController {
  */
 
  @GetMapping("/search")
-    public ResponseEntity<ApiResponse<BookSearchResponse>> searchBooks(
-            @RequestParam(name="q") String query,
-            @RequestParam(name="page",defaultValue = "0") int page,
-            @RequestParam(name="size",defaultValue = "10")int size,
-            Authentication authentication
-            ){
+    public ResponseEntity<ApiResponse<PageResponse<BookSearchItemResponse>>> searchBooks(
+         @RequestParam(name = "q") String query,
+         @RequestParam(name = "searchType", required = false) BookSearchRequest.SearchType searchType,
+         @RequestParam(name = "category", required = false) String category,
+         @RequestParam(name = "sortOrder", required = false) BookSearchRequest.SortOrder sortOrder,
+         @Valid PageRequest pageRequest,
+         Authentication authentication
+    ){
 
         String userEmail= extractUserEmail(authentication);
 
-        BookSearchResponse results=bookSearchService.searchBooks(query,page,size,userEmail);
+        // Building search request with filters
+        BookSearchRequest bookSearchRequest=BookSearchRequest.builder()
+                .query(query)
+                .searchType(searchType)
+                .category(category)
+                .sortOrder(sortOrder)
+                .build();
 
-        ApiResponse<BookSearchResponse> response=ApiResponse.success(
-                results,
+        Page<BookSearchItemResponse> results=bookSearchService.searchBooks(bookSearchRequest,pageRequest,userEmail);
+
+        // Wrap Page<T> into your API response
+         PageResponse<BookSearchItemResponse> pageResponse = PageUtils.toPageResponse(results);
+
+
+        ApiResponse<PageResponse<BookSearchItemResponse>> response=ApiResponse.success(
+                pageResponse,
                 "Books retrieved successfully"
         );
 

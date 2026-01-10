@@ -1,16 +1,23 @@
 package com.fortread.backend.books.search.service;
 
 import com.fortread.backend.books.search.dto.BookDetailResponse;
-import com.fortread.backend.books.search.dto.BookSearchResponse;
+import com.fortread.backend.books.search.dto.BookSearchItemResponse;
+import com.fortread.backend.books.search.dto.BookSearchRequest;
+import com.fortread.backend.common.pagination.PageRequest;
+import com.fortread.backend.common.pagination.PageUtils;
 import com.fortread.backend.integration.googlebooks.client.GoogleBooksClient;
 import com.fortread.backend.integration.googlebooks.dto.GoogleBookItem;
 import com.fortread.backend.integration.googlebooks.dto.GoogleBooksApiResponse;
 import com.fortread.backend.integration.googlebooks.dto.GoogleVolumeInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.stereotype.Service;
 
+import java.awt.print.Book;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -18,53 +25,79 @@ import java.util.stream.Collectors;
  * Book service implementation
  */
 @Slf4j
- @Service
- @RequiredArgsConstructor
+@Service
+@RequiredArgsConstructor
 public class BookSearchServiceImpl implements  BookSearchService  {
 
     private final GoogleBooksClient googleBooksClient;
 
     @Override
-    public BookSearchResponse searchBooks(String query, int page, int pageSize, String userEmail) {
+    public Page<BookSearchItemResponse> searchBooks(BookSearchRequest bookSearchRequest, PageRequest pageRequest, String userEmail) {
 
-        log.info("Searching books: query='{}', page={}, pageSize={}", query, page, pageSize);
+        log.info("Searching books: query='{}', page={}, pageSize={}", bookSearchRequest, pageRequest.getPage(), pageRequest.getSize());
 
-        //Calculating index page for pagination
-        int startIndex = page * pageSize;
+
+        // Applying default to ssearch request
+        bookSearchRequest.applyDefaults();
+
+
 
         // Calling Google Books API
         GoogleBooksApiResponse googleResponse = googleBooksClient.searchBooks(
-                query,
-                pageSize,
-                startIndex
+                bookSearchRequest,
+                pageRequest.getPage(),
+                pageRequest.getSize()
         );
+
+        log.info("Google response: {}", googleResponse);
+        log.info("Total items from Google: {}",
+                googleResponse != null ? googleResponse.getTotalItems() : "null");
+        log.info("Items list: {}",
+                googleResponse != null ? googleResponse.getItems() : "null");
+
 
         // Transforming Google's response to our response
         if (googleResponse == null || googleResponse.getItems() == null) {
-            return BookSearchResponse.builder()
-                    .totalResults(0)
-                    .currentPage(page)
-                    .pageSize(pageSize)
-                    .books(Collections.emptyList())
-                    .build();
+            return new PageImpl<>(
+                    Collections.emptyList(),
+                    PageUtils.toPageable(pageRequest),
+                    0
+            );
         }
 
 
         // Mapping  Google books to our BookItem DTOs
-        List<BookSearchResponse.BookItem> books = googleResponse.getItems().stream()
+        List<BookSearchItemResponse> items = googleResponse.getItems().stream()
                 .map(item -> mapToBookItem(item, userEmail))
-                .collect(Collectors.toList());
+                .toList();
+
+        // Handling OLDEST sorting (Google doesn't support this)
+        // We sort results in memory by published date ascending
+        if (bookSearchRequest.getSortOrder() == BookSearchRequest.SortOrder.OLDEST) {
+            items = sortByOldest(items);
+        }
 
 
-        return BookSearchResponse.builder()
-                .totalResults(googleResponse.getTotalItems())
-                .currentPage(page)
-                .pageSize(pageSize)
-                .books(books)
-                .build();
+
+        long totalItems = googleResponse.getTotalItems();
+        if (totalItems > 1000) totalItems = 1000;  // Google Books API limit
+
+
+        Page<BookSearchItemResponse> page = new PageImpl<>(
+                items,
+            PageUtils.toPageable(pageRequest),
+            totalItems
+        );
+
+        log.info("Requested page: {}", pageRequest.getPage());
+        log.info("Pageable: {}", page.getPageable());
+        log.info("Returned items: {}", page.getContent().size());
+        log.info("Total elements: {}", page.getTotalElements());
+        log.info("Total pages: {}", page.getTotalPages());
+
+        return page;
 
     }
-
 
 
     @Override
@@ -79,12 +112,24 @@ public class BookSearchServiceImpl implements  BookSearchService  {
 
 
 
+    private List<BookSearchItemResponse> sortByOldest(List<BookSearchItemResponse> books){
+
+        return books.stream()
+                .sorted(Comparator.comparing(
+                        BookSearchItemResponse::getPublishedDate,
+                        Comparator.nullsLast(Comparator.naturalOrder())
+                ))
+                .collect(Collectors.toList());
+    }
+
+
+
     // Mapping Google Book API to our Book Item DTO
-    private BookSearchResponse.BookItem mapToBookItem(GoogleBookItem item, String userEmail) {
+    private BookSearchItemResponse mapToBookItem(GoogleBookItem item, String userEmail) {
         GoogleVolumeInfo info = item.getVolumeInfo();
 
 
-        return BookSearchResponse.BookItem.builder()
+        return BookSearchItemResponse.builder()
                 .googleBooksId(item.getId())
                 .title(info.getTitle())
                 .authors(info.getAuthors())
