@@ -1,5 +1,6 @@
 package com.fortread.backend.domain.user.entity;
 
+import com.fortread.backend.domain.book.entity.UserBook;
 import com.fortread.backend.domain.common.BaseEntity;
 import com.fortread.backend.domain.user.enums.AuthProvider;
 import com.fortread.backend.domain.user.enums.Role;
@@ -10,6 +11,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * User Entity - Represents a user in the fortread
@@ -52,6 +54,8 @@ public class User extends BaseEntity {
     @Column(name = "account_locked", nullable = false)
     private boolean accountLocked = false;
 
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<UserBook> savedBooks;
 
 
     @Override
