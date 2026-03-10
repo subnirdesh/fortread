@@ -21,7 +21,7 @@ public interface UserBookRepository  extends JpaRepository<UserBook,Long> {
     void deleteByUserIdAndBookGoogleBooksId(Long userId, String googleBooksId);
     long countByUserId(Long userId);
     long countByUserIdAndReadingStatus(Long userId, ReadingStatus status);
-    Page<UserBook> findByUserIdOrderBySavedAtDesc(Long userId, Pageable pageable);
+    Page<UserBook> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
     @Query("SELECT COALESCE(SUM(b.pageCount), 0) FROM UserBook ub " +
             "JOIN ub.book b WHERE ub.user.id = :userId " +

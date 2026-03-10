@@ -109,6 +109,7 @@ public class AuthServiceImpl implements AuthService {
      * Logouts user - invalidating refresh token
      */
     @Override
+    @Transactional
     public void logout(String email) {
         User user=userRepository.findByEmail(email)
                 .orElseThrow(() -> new ApiException(

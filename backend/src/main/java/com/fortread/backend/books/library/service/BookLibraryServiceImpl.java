@@ -27,6 +27,7 @@ import org.springframework.web.client.RestTemplate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -60,9 +61,8 @@ public class BookLibraryServiceImpl implements BookLibraryService {
             );
         }
 
-        // Creating Book entity
-        Book book = bookRepository.findByGoogleBooksId(googleBooksId)
-                .orElseGet(() -> fetchAndSaveFromGoogle(googleBooksId));
+        // Smart book retrieval strategy
+        Book book = getOrCreateBook(googleBooksId, request.getBookData());
 
         // Creating UserBook Entity
         UserBook userBook=UserBook.builder()
@@ -112,7 +112,7 @@ public class BookLibraryServiceImpl implements BookLibraryService {
                 .orElseThrow(() -> new ApiException("User not found",
                         HttpStatus.NOT_FOUND));
 
-        Page<UserBook> userBooks = userBookRepository.findByUserIdOrderBySavedAtDesc(
+        Page<UserBook> userBooks = userBookRepository.findByUserIdOrderByCreatedAtDesc(
                 user.getId(), pageable);
 
         return userBooks.map(this::mapToSavedBookResponse);
@@ -208,6 +208,9 @@ public class BookLibraryServiceImpl implements BookLibraryService {
 // HELPER METHODS
 // ==========================================
 
+
+
+
     private Book fetchAndSaveFromGoogle(String googleBooksId) {
         log.info("Fetching book {} from Google Books API", googleBooksId);
 
@@ -262,6 +265,46 @@ public class BookLibraryServiceImpl implements BookLibraryService {
             );
         }
     }
+
+
+    private Book getOrCreateBook(String googleBooksId, SaveBookRequest.BookDataDTO bookData) {
+        // Strategy 1: Check if already in database
+        Optional<Book> existingBook = bookRepository.findByGoogleBooksId(googleBooksId);
+        if (existingBook.isPresent()) {
+            log.info("Book {} found in database, reusing cached data", googleBooksId);
+            return existingBook.get();
+        }
+
+        // Strategy 2: Use data from frontend
+        if (bookData != null && bookData.getTitle() != null) {
+            log.info("Creating book {} from frontend data (avoiding API call)", googleBooksId);
+            return createBookFromFrontendData(googleBooksId, bookData);
+        }
+
+        // Strategy 3: Fetch from Google API (last resort)
+        log.info("Fetching book {} from Google Books API", googleBooksId);
+        return fetchAndSaveFromGoogle(googleBooksId);
+    }
+
+    private Book createBookFromFrontendData(String googleBooksId, SaveBookRequest.BookDataDTO bookData) {
+        Book book = Book.builder()
+                .googleBooksId(googleBooksId)
+                .title(bookData.getTitle())
+                .authors(bookData.getAuthors() != null ?
+                        String.join(", ", bookData.getAuthors()) : null)
+                .publisher(bookData.getPublisher())
+                .publishedDate(bookData.getPublishedDate())
+                .description(bookData.getDescription())
+                .coverImage(bookData.getCoverImage())
+                .isbn(bookData.getIsbn())
+                .pageCount(bookData.getPageCount())
+                .categories(bookData.getCategories() != null ?
+                        String.join(", ", bookData.getCategories()) : null)
+                .build();
+
+        return bookRepository.save(book);
+    }
+
 
     /**
      * Helper method to extract cover image URL from ImageLinks object
@@ -327,4 +370,6 @@ public class BookLibraryServiceImpl implements BookLibraryService {
             return new ArrayList<>();
         }
     }
+
+
 }

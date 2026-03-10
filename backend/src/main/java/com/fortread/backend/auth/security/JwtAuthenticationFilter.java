@@ -82,8 +82,20 @@ public class JwtAuthenticationFilter  extends OncePerRequestFilter {
                 }
             }
         } catch (Exception e) {
-            // Token is invalid, expired, or malformed
-            System.out.println("JWT Validation error. "+e.getMessage());
+            System.out.println("JWT Validation error: " + e.getMessage());
+
+            SecurityContextHolder.clearContext();
+
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+
+            response.getWriter().write("""
+                {
+                  "error": "Invalid or expired JWT token"
+                }
+            """);
+
+            return;
         }
 
 

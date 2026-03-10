@@ -7,6 +7,7 @@ import com.fortread.backend.auth.service.AuthService;
 import com.fortread.backend.common.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.*;
@@ -58,17 +59,17 @@ public class AuthController {
      * Logout endpoint
      */
     @PostMapping("/logout")
-    public  ResponseEntity<ApiResponse<Void>> logout(@AuthenticationPrincipal OAuth2User oAuth2User){
+    public ResponseEntity<ApiResponse<Void>> logout(Authentication authentication){
 
+        if (authentication == null) {
+            return ResponseEntity.ok(ApiResponse.success("User already logged out"));
+        }
 
-        String email=oAuth2User.getAttribute("email");
+        String email = authentication.getName();
+
         authService.logout(email);
 
-        ApiResponse<Void> response=ApiResponse.success(
-                "Logged out successfully"
-        );
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success("Logged out successfully"));
     }
 
 
