@@ -31,7 +31,7 @@ const Header = ({ className, variant = 'solid' }) => {
           {/* Navigation Links */}
           {isAuthenticated && (
             <nav className="hidden md:flex items-center gap-1">
-              <Link to="/dashboard">
+              <Link to="/library">
                 <Button
                   variant="ghost"
                   className={cn(
