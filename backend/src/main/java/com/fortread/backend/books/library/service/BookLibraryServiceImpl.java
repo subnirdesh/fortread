@@ -75,44 +75,132 @@ public class BookLibraryServiceImpl implements BookLibraryService {
 
         userBookRepository.save(userBook);
 
-
-
-
+        return mapToSavedBookResponse(userBook);
     }
 
     @Override
-    public void unSaveBook(String googleBooksId, String suerEmail) {
+    public void unSaveBook(String googleBooksId, String userEmail) {
+        log.info("Removing book {} for user {}", googleBooksId, userEmail);
 
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ApiException(
+                        "User not found",
+                         HttpStatus.NOT_FOUND));
+
+        if (!userBookRepository.existsByUserIdAndBookGoogleBooksId(user.getId(), googleBooksId)) {
+            throw new ApiException(
+                    "Book not found in library",
+                    HttpStatus.NOT_FOUND);
+        }
+
+        userBookRepository.deleteByUserIdAndBookGoogleBooksId(user.getId(), googleBooksId);
     }
 
     @Override
     public boolean isBookSaved(String googleBooksId, String userEmail) {
-        return false;
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ApiException("User not found",
+                        HttpStatus.NOT_FOUND
+                ));
+
+        return userBookRepository.existsByUserIdAndBookGoogleBooksId(user.getId(), googleBooksId);
     }
 
     @Override
     public Page<SavedBookResponse> getUserLibrary(String userEmail, Pageable pageable) {
-        return null;
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ApiException("User not found",
+                        HttpStatus.NOT_FOUND));
+
+        Page<UserBook> userBooks = userBookRepository.findByUserIdOrderBySavedAtDesc(
+                user.getId(), pageable);
+
+        return userBooks.map(this::mapToSavedBookResponse);
     }
 
     @Override
     public Page<SavedBookResponse> getBooksByStatus(String userEmail, ReadingStatus status, Pageable pageable) {
-        return null;
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ApiException("User not found",
+                        HttpStatus.NOT_FOUND));
+
+        Page<UserBook> userBooks = userBookRepository.findByUserIdAndReadingStatus(
+                user.getId(), status, pageable);
+
+        return userBooks.map(this::mapToSavedBookResponse);
     }
 
     @Override
     public SavedBookResponse updateSavedBook(String googleBooksId, String userEmail, UpdateSavedBookRequest request) {
-        return null;
+        log.info("Updating saved book {} for user {}", googleBooksId, userEmail);
+
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        UserBook userBook = userBookRepository.findByUserIdAndBookGoogleBooksId(
+                        user.getId(), googleBooksId)
+                .orElseThrow(() -> new ApiException("Book not found in library",
+                        HttpStatus.NOT_FOUND));
+
+        // Updating fields
+        if (request.getReadingStatus() != null) {
+            userBook.setReadingStatus(request.getReadingStatus());
+        }
+        if (request.getNotes() != null) {
+            userBook.setNotes(request.getNotes());
+        }
+        if (request.getCurrentPage() != null) {
+            userBook.setCurrentPage(request.getCurrentPage());
+        }
+        if (request.getRating() != null) {
+            userBook.setRating(request.getRating());
+        }
+
+        userBook = userBookRepository.save(userBook);
+
+        return mapToSavedBookResponse(userBook);
     }
 
     @Override
     public LibraryStatsResponse getLibraryStats(String userEmail) {
-        return null;
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        long totalBooks = userBookRepository.countByUserId(user.getId());
+        long wantToRead = userBookRepository.countByUserIdAndReadingStatus(
+                user.getId(), ReadingStatus.WANT_TO_READ);
+        long currentlyReading = userBookRepository.countByUserIdAndReadingStatus(
+                user.getId(), ReadingStatus.READING);
+        long completed = userBookRepository.countByUserIdAndReadingStatus(
+                user.getId(), ReadingStatus.COMPLETED);
+        long onHold = userBookRepository.countByUserIdAndReadingStatus(
+                user.getId(), ReadingStatus.ON_HOLD);
+        long dnf = userBookRepository.countByUserIdAndReadingStatus(
+                user.getId(), ReadingStatus.DNF);
+        long totalPagesRead = userBookRepository.getTotalPagesReadByUserId(user.getId());
+
+        return LibraryStatsResponse.builder()
+                .totalBooks(totalBooks)
+                .wantToRead(wantToRead)
+                .currentlyReading(currentlyReading)
+                .completed(completed)
+                .onHold(onHold)
+                .dnf(dnf)
+                .totalPagesRead(totalPagesRead)
+                .build();
     }
 
     @Override
     public SavedBookResponse getSavedBookDetails(String googleBooksId, String userEmail) {
-        return null;
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        UserBook userBook = userBookRepository.findByUserIdAndBookGoogleBooksId(
+                        user.getId(), googleBooksId)
+                .orElseThrow(() -> new ApiException("Book not found in library",
+                        HttpStatus.NOT_FOUND));
+
+        return mapToSavedBookResponse(userBook);
     }
 
 
