@@ -2,6 +2,7 @@ package com.fortread.backend.domain.user.entity;
 
 import com.fortread.backend.domain.book.entity.UserBook;
 import com.fortread.backend.domain.common.BaseEntity;
+import com.fortread.backend.domain.fort.entity.Fort;
 import com.fortread.backend.domain.user.enums.AuthProvider;
 import com.fortread.backend.domain.user.enums.Role;
 import jakarta.persistence.*;
@@ -10,6 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -56,6 +58,10 @@ public class User extends BaseEntity {
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<UserBook> savedBooks;
+
+    @OneToMany(mappedBy = "creator")
+    private List<Fort> forts;
+
 
 
     @Override
