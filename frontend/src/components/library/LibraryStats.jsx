@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, Clock, CheckCircle, Library, BookMarked } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import libraryService from '../services/libraryService';
+import libraryService from '../../services/libraryService';
 
 const LibraryStats = () => {
   const [stats, setStats] = useState(null);

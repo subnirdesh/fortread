@@ -11,7 +11,7 @@ const OAuth2Redirect = () => {
     const success = authService.handleOAuthCallBack(searchParams);
 
     if (success) {
-      navigate('/dashboard', { replace: true });
+      navigate('/', { replace: true });
     } else {
       setTimeout(() => {
         setError('Authentication failed. Please try again.');

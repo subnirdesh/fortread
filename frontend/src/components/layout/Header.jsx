@@ -5,6 +5,7 @@ import authService from '@/services/authService';
 import { cn } from '@/lib/utils';
 import Logo from '@/components/Logo';
 import { LogOut } from 'lucide-react';
+import { Castle } from "lucide-react";
 
 const Header = ({ className, variant = 'solid' }) => {
   const location = useLocation();
@@ -44,6 +45,7 @@ const Header = ({ className, variant = 'solid' }) => {
                   Home
                 </Button>
               </Link>
+
               <Link to="/books/search">
                 <Button
                   variant="ghost"
@@ -57,16 +59,37 @@ const Header = ({ className, variant = 'solid' }) => {
                   Search
                 </Button>
               </Link>
+              
+              <Link to="/forts">
               <Button
                 variant="ghost"
-                className="text-sm font-semibold text-gray-400 cursor-not-allowed hover:bg-transparent rounded-lg"
-                disabled
+                className={cn(
+                  "text-sm font-semibold transition-all duration-300 rounded-lg flex items-center gap-2",
+                  isActiveLink('/forts')
+                    ? "text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:shadow-lg hover:shadow-indigo-500/25 hover:scale-105"
+                    : "text-gray-700 hover:text-indigo-600 hover:bg-indigo-50"
+                )}
               >
-                Communities
-                <span className="ml-1.5 text-xs bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent font-bold">
-                  Soon
-                </span>
+                <Castle className="h-4 w-4" />
+                Forts
               </Button>
+            </Link>
+
+
+            <Link to="/my-forts">
+            <Button
+              variant="ghost"
+              className={cn(
+                "text-sm font-semibold transition-all duration-300 rounded-lg",
+                isActiveLink('/my-forts')
+                  ? "text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:shadow-lg hover:shadow-indigo-500/25 hover:scale-105"
+                  : "text-gray-700 hover:text-indigo-600 hover:bg-indigo-50"
+              )}
+            >
+              My Forts
+            </Button>
+          </Link>
+
             </nav>
           )}
         </div>

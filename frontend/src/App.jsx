@@ -7,6 +7,11 @@ import authService from './services/authService';
 import BookSearch from './pages/BookSearch'
 import BookDetail from './pages/BookDetail'
 import LibraryPage from './pages/LibraryPage';
+import FortsPage from './pages/FortsPage';
+import FortDetailPage from './pages/FortDetailPage';
+import CreatePostPage from './pages/CreatePostPage';
+import MyFortsPage from './pages/MyFortsPage';
+
 import { Toaster } from '@/components/ui/sonner'
 
 const ProtectedRoute =({ children }) => {
@@ -60,6 +65,28 @@ function App() {
             )
           }
         />
+
+        {/* Forts routes */}
+        <Route path="/forts" element={<FortsPage />} />
+        <Route path="/forts/:fortName" element={<FortDetailPage />} />
+
+        <Route
+        path="/forts/:fortName/new-post"
+        element={
+        <ProtectedRoute>
+        <CreatePostPage />
+        </ProtectedRoute>
+      }
+      />
+
+      <Route
+    path="/my-forts"
+    element={
+      <ProtectedRoute>
+        <MyFortsPage />
+      </ProtectedRoute>
+    }
+  />
 
 
       </Routes>
