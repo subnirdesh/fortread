@@ -43,6 +43,5 @@ public class FortResponse {
 
     // Timestamps
     private LocalDateTime createdAt;
-    private LocalDateTime approvedAt;
 }
 

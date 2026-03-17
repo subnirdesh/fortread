@@ -5,16 +5,14 @@ import com.fortread.backend.domain.fort.enums.FortStatus;
 import com.fortread.backend.domain.fort.enums.FortType;
 import com.fortread.backend.domain.user.entity.User;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @Entity
 @Table(name = "forts")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Getter
 @Builder
 public class Fort extends BaseEntity {
 

@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class UpdatePostResponse {
+public class UpdatePostRequest {
 
     @Size(min = 3, max = 300, message = "Title must be between 3 and 300 characters")
     private String title;

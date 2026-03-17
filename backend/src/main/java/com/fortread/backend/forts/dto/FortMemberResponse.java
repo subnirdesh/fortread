@@ -19,5 +19,4 @@ public class FortMemberResponse {
     private MemberRole role;
     private Integer postsCount;
     private Integer commentsCount;
-    private LocalDateTime joinedAt;
 }
