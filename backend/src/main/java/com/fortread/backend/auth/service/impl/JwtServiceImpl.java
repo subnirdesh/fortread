@@ -40,7 +40,7 @@ public class JwtServiceImpl implements JwtService {
     public String generateAccessToken(User user) {
         Map<String, Object> extraClaims = new HashMap<>();
         extraClaims.put("email",user.getEmail());
-        extraClaims.put("role",user.getRole());
+        extraClaims.put("role",user.getRole().name());
         return buildToken(extraClaims,user.getEmail(),accessTokenExpiry);
     }
 

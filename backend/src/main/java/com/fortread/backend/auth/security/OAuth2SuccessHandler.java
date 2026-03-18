@@ -1,6 +1,5 @@
 package com.fortread.backend.auth.security;
 
-
 import com.fortread.backend.auth.dto.LoginResponse;
 import com.fortread.backend.auth.service.AuthService;
 import jakarta.servlet.ServletException;
@@ -15,49 +14,35 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
-import java.util.Map;
 
-/**
- * Custom OAuth2 success handler
- */
 @Component
 @RequiredArgsConstructor
- public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
+public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
     private final AuthService authService;
 
     @Value("${app.oauth2.redirect-uri:http://localhost:5173/oauth2/redirect}")
-    private String  redirectUri;
-
+    private String redirectUri;
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException, ServletException {
 
-    // Extracting OAuth2 user inf0 (fromm google)
-        OAuth2User oAuth2User= (OAuth2User) authentication.getPrincipal();
+        OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
 
-        // Processing User and generating JWT tokens
-        LoginResponse tokens=authService.processOAuthUser(oAuth2User);
+        // Process user and generate JWT tokens (role is now included in LoginResponse)
+        LoginResponse tokens = authService.processOAuthUser(oAuth2User);
 
-        // Buildling redirect URL with tokens
-        String  targetUrl= UriComponentsBuilder.fromUriString(redirectUri)
-                .queryParam("accessToken",tokens.accessToken())
-                .queryParam("refreshToken",tokens.refreshToken())
-                .queryParam("email",tokens.email())
-                .queryParam("userName",tokens.username())
+        // Build redirect URL — role appended so frontend AdminRoute can guard /admin/*
+        String targetUrl = UriComponentsBuilder.fromUriString(redirectUri)
+                .queryParam("accessToken", tokens.accessToken())
+                .queryParam("refreshToken", tokens.refreshToken())
+                .queryParam("email", tokens.email())
+                .queryParam("userName", tokens.username())
+                .queryParam("role", tokens.role())          // <-- NEW
                 .build()
                 .toUriString();
 
-        // Redirecting to React
-        getRedirectStrategy().sendRedirect(request,response,targetUrl);
-
-
+        getRedirectStrategy().sendRedirect(request, response, targetUrl);
     }
-    {
-
-
-
-    }
-
 }

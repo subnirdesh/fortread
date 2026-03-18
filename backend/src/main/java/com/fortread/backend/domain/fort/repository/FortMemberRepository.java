@@ -23,10 +23,10 @@ public interface FortMemberRepository extends JpaRepository<FortMember,Long> {
     Optional<FortMember> findByFortIdAndUserId(Long fortId, Long userId);
 
     // Get all members of a fort
-    Page<FortMember> findByFortIdOrderByJoinedAtDesc(Long fortId, Pageable pageable);
+    Page<FortMember> findByFortIdOrderByCreatedAtDesc(Long fortId, Pageable pageable);
 
     // Get user's joined forts
-    Page<FortMember> findByUserIdOrderByJoinedAtDesc(Long userId, Pageable pageable);
+    Page<FortMember> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
     // Count members
     long countByFortId(Long fortId);

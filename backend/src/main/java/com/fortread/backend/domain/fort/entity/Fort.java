@@ -9,11 +9,12 @@ import lombok.*;
 
 @Entity
 @Table(name = "forts")
-@Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Getter
 @Builder
+@Getter
+@Setter
+@EqualsAndHashCode(onlyExplicitlyIncluded = true, callSuper = false)
 public class Fort extends BaseEntity {
 
     @Column(unique = true, nullable = false, length = 100)

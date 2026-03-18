@@ -81,8 +81,16 @@ public class JwtAuthenticationFilter  extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 }
             }
-        } catch (Exception e) {
-            System.out.println("JWT Validation error: " + e.getMessage());
+        }
+        catch (io.jsonwebtoken.ExpiredJwtException e) {
+            // Don't write response — just clear context and continue
+            // Axios interceptor will refresh and retry
+            SecurityContextHolder.clearContext();
+            filterChain.doFilter(request, response);  // ← let it continue
+
+        }catch (Exception e) {
+            System.out.println("JWT ERROR CLASS: " + e.getClass().getName());
+            System.out.println("JWT ERROR MSG: " + e.getMessage());
 
             SecurityContextHolder.clearContext();
 

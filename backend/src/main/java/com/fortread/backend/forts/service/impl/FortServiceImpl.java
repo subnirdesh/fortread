@@ -10,10 +10,7 @@ import com.fortread.backend.domain.fort.repository.FortMemberRepository;
 import com.fortread.backend.domain.fort.repository.FortRepository;
 import com.fortread.backend.domain.user.entity.User;
 import com.fortread.backend.domain.user.repository.UserRepository;
-import com.fortread.backend.forts.dto.FortDetailResponse;
-import com.fortread.backend.forts.dto.FortMemberResponse;
-import com.fortread.backend.forts.dto.FortResponse;
-import com.fortread.backend.forts.dto.CreateFortRequest;
+import com.fortread.backend.forts.dto.*;
 import com.fortread.backend.forts.service.FortService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +19,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -180,7 +179,7 @@ public class FortServiceImpl implements FortService {
     public Page<FortResponse> getUserJoinedForts(String userEmail, Pageable pageable) {
         User user = getUserByEmail(userEmail);
 
-        Page<FortMember> members = fortMemberRepository.findByUserIdOrderByJoinedAtDesc(
+        Page<FortMember> members = fortMemberRepository.findByUserIdOrderByCreatedAtDesc(
                 user.getId(), pageable);
 
         return members.map(member -> mapToFortResponse(member.getFort(), user.getId()));
@@ -190,7 +189,7 @@ public class FortServiceImpl implements FortService {
     public Page<FortMemberResponse> getFortMembers(String fortName, Pageable pageable) {
         Fort fort = getFortByName(fortName);
 
-        Page<FortMember> members = fortMemberRepository.findByFortIdOrderByJoinedAtDesc(
+        Page<FortMember> members = fortMemberRepository.findByFortIdOrderByCreatedAtDesc(
                 fort.getId(), pageable);
 
         return members.map(this::mapToFortMemberResponse);
@@ -236,6 +235,42 @@ public class FortServiceImpl implements FortService {
         Page<Fort> forts = fortRepository.findByStatusOrderByCreatedAtAsc(
                 FortStatus.PENDING, pageable);
 
+        return forts.map(fort -> mapToFortResponse(fort, null));
+    }
+
+    /**
+     * Get admin stats — pending count + today's approved/rejected
+     */
+    @Override
+    public AdminFortStatsResponse getAdminStats() {
+        LocalDateTime startOfDay = LocalDateTime.now().toLocalDate().atStartOfDay();
+
+        long totalPending  = fortRepository.countByStatus(FortStatus.PENDING);
+        long totalApproved = fortRepository.countByStatus(FortStatus.APPROVED);
+        long totalRejected = fortRepository.countByStatus(FortStatus.REJECTED);
+        long approvedToday = fortRepository.countApprovedToday(startOfDay);
+        long rejectedToday = fortRepository.countRejectedToday(startOfDay);
+
+        return new AdminFortStatsResponse(
+                totalPending,
+                approvedToday,
+                rejectedToday,
+                totalApproved,
+                totalRejected
+        );
+    }
+
+    /**
+     * Get forts by status for admin (null = all forts)
+     */
+    @Override
+    public Page<FortResponse> getAdminForts(FortStatus status, Pageable pageable) {
+        Page<Fort> forts;
+        if (status == null) {
+            forts = fortRepository.findAllByOrderByCreatedAtDesc(pageable);
+        } else {
+            forts = fortRepository.findByStatusOrderByCreatedAtDesc(status, pageable);
+        }
         return forts.map(fort -> mapToFortResponse(fort, null));
     }
 

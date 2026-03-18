@@ -4,18 +4,17 @@ import com.fortread.backend.domain.book.enums.ReadingStatus;
 import com.fortread.backend.domain.common.BaseEntity;
 import com.fortread.backend.domain.user.entity.User;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 @Entity
 @Table(name = "user_books",
         uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "book_id"}))
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EqualsAndHashCode(onlyExplicitlyIncluded = true, callSuper = false)
 
 public class UserBook  extends BaseEntity {
 

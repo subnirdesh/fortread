@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Repository
@@ -43,4 +44,19 @@ public interface FortRepository extends JpaRepository<Fort,Long> {
     @Query("SELECT f FROM Fort f WHERE f.status = 'APPROVED' " +
             "ORDER BY f.memberCount DESC, f.postCount DESC")
     Page<Fort> findPopularForts(Pageable pageable);
+
+    // Count by status
+    long countByStatus(FortStatus status);
+
+    // Count approved today
+    @Query("SELECT COUNT(f) FROM Fort f WHERE f.status = 'APPROVED' " +
+            "AND f.updatedAt >= :startOfDay")
+    long countApprovedToday(@Param("startOfDay") LocalDateTime startOfDay);
+
+    // Count rejected today
+    @Query("SELECT COUNT(f) FROM Fort f WHERE f.status = 'REJECTED' " +
+            "AND f.updatedAt >= :startOfDay")
+    long countRejectedToday(@Param("startOfDay") LocalDateTime startOfDay);
+
+    Page<Fort> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

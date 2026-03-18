@@ -1,6 +1,7 @@
 package com.fortread.backend.domain.common;
 
 import jakarta.persistence.*;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
@@ -23,7 +24,7 @@ import java.time.LocalDateTime;
  @Setter
  public abstract class BaseEntity  implements Serializable {
 
-
+    @EqualsAndHashCode.Include
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", updatable = false, nullable = false)

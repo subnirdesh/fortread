@@ -66,6 +66,7 @@ public class AuthServiceImpl implements AuthService {
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
+                .role(user.getRole().name())
                 .build();
 
     }
@@ -95,10 +96,13 @@ public class AuthServiceImpl implements AuthService {
 
 
             // Generate new access token
-            User user = refreshToken.getUser();
-            String newAccessToken = jwtService.generateAccessToken(user);
+        User user = userRepository.findById(refreshToken.getUser().getId())
+                .orElseThrow(() -> new ApiException("User not found", HttpStatus.NOT_FOUND));
+        String newAccessToken = jwtService.generateAccessToken(user);
+        System.out.println("REFRESH HIT for user: " + user.getEmail() + " role: " + user.getRole());
 
-            Map<String, String> response = new HashMap<>();
+
+        Map<String, String> response = new HashMap<>();
             response.put("accessToken", newAccessToken);
 
             return response;
