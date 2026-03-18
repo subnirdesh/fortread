@@ -11,12 +11,24 @@ import FortsPage from './pages/FortsPage';
 import FortDetailPage from './pages/FortDetailPage';
 import CreatePostPage from './pages/CreatePostPage';
 import MyFortsPage from './pages/MyFortsPage';
+import AdminFortsPage from './pages/AdminFortPage';
 
 import { Toaster } from '@/components/ui/sonner'
 
 const ProtectedRoute =({ children }) => {
   if(!authService.isAuthenticated()){
     return < Navigate to="/login" replace />;
+  }
+  return children;
+};
+
+const AdminRoute = ({ children }) => {
+  if (!authService.isAuthenticated()) {
+    return <Navigate to="/login" replace />;
+  }
+  const roles = authService.getRoles?.() ?? [];
+  if (!roles.includes('ROLE_ADMIN')) {
+    return <Navigate to="/" replace />;
   }
   return children;
 };
@@ -71,22 +83,33 @@ function App() {
         <Route path="/forts/:fortName" element={<FortDetailPage />} />
 
         <Route
-        path="/forts/:fortName/new-post"
-        element={
-        <ProtectedRoute>
-        <CreatePostPage />
-        </ProtectedRoute>
-      }
-      />
+          path="/forts/:fortName/new-post"
+          element={
+          <ProtectedRoute>
+          <CreatePostPage />
+          </ProtectedRoute>
+        }
+        />
 
       <Route
-    path="/my-forts"
-    element={
-      <ProtectedRoute>
-        <MyFortsPage />
-      </ProtectedRoute>
-    }
-  />
+        path="/my-forts"
+        element={
+          <ProtectedRoute>
+            <MyFortsPage />
+          </ProtectedRoute>
+        }
+      />
+
+
+  {/* Admin */}
+        <Route
+          path="/admin/forts"
+          element={
+            <AdminRoute>
+              <AdminFortsPage />
+            </AdminRoute>
+          }
+        />
 
 
       </Routes>

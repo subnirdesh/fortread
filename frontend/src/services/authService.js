@@ -1,59 +1,63 @@
 import apiClient from "./apiClient";
 
-const AUTH_API= '/auth';
+const AUTH_API = '/auth';
 
-const authService={
-  //Redirecting to GOogle OAuth
-  loginWithGoogle : () => {
-    window.location.href = 'http://localhost:8080/oauth2/authorization/google'; 
+const authService = {
+
+  loginWithGoogle: () => {
+    window.location.href = 'http://localhost:8080/oauth2/authorization/google';
   },
 
-  // Handling OAuth callback (extracting tokens form URL)
   handleOAuthCallBack: (searchParams) => {
-    const accessToken=searchParams.get('accessToken');
-    const refreshToken =searchParams.get('refreshToken');
-    const email = searchParams.get('email');
-    const userName= searchParams.get('userName');
+    const accessToken  = searchParams.get('accessToken');
+    const refreshToken = searchParams.get('refreshToken');
+    const email        = searchParams.get('email');
+    const userName     = searchParams.get('userName');
+    const role         = searchParams.get('role');       // <-- NEW
 
-
-    if(accessToken && refreshToken){
-      localStorage.setItem('accessToken',accessToken);
-      localStorage.setItem('refreshToken',refreshToken);
-      localStorage.setItem('email',email);
-      localStorage.setItem('userName',userName);
+    if (accessToken && refreshToken) {
+      localStorage.setItem('accessToken',  accessToken);
+      localStorage.setItem('refreshToken', refreshToken);
+      localStorage.setItem('email',        email);
+      localStorage.setItem('userName',     userName);
+      localStorage.setItem('role',         role ?? 'USER'); // <-- NEW
       return true;
     }
-    return false
+    return false;
   },
 
-
-  // Logout 
-  logout: async() => {
-    try{
+  logout: async () => {
+    try {
       await apiClient.post(`${AUTH_API}/logout`);
-    }catch(error){
+    } catch (error) {
       console.error('Logout error: ', error);
-    }finally{
+    } finally {
       localStorage.clear();
-      window.location.href= '/login';
+      window.location.href = '/login';
     }
   },
 
-  
-  // Checks if user is authenticated 
-  isAuthenticated : () => {
+  isAuthenticated: () => {
     return !!localStorage.getItem('accessToken');
   },
 
-  // Get current user info
   getCurrentUser: () => {
     return {
-      email: localStorage.getItem('email'),
+      email:    localStorage.getItem('email'),
       userName: localStorage.getItem('userName'),
+      role:     localStorage.getItem('role'),
     };
   },
 
+  // Used by AdminRoute in App.jsx to check for ROLE_ADMIN
+  getRoles: () => {
+    const role = localStorage.getItem('role');
+    return role ? [`ROLE_${role}`] : [];
+  },
+
+  isAdmin: () => {
+    return localStorage.getItem('role') === 'ADMIN';
+  },
 };
 
-
-export default authService
+export default authService;
