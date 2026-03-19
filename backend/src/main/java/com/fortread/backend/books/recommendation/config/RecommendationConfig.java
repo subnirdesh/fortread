@@ -16,8 +16,8 @@ public class RecommendationConfig {
     @Data
     public static class Gemini {
         private String apiKey;
-        private String model = "gemini-1.5-flash";
-        private int maxOutputTokens = 300;
+        private String model = "gemini-2.5-flash";
+        private int maxOutputTokens = 1000;
         private double temperature = 0.7;
         private String baseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
     }
