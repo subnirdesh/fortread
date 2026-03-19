@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronUp, ChevronDown, Reply, Pencil, Trash2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import ReportButton from './ReportButton';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -222,6 +223,11 @@ function CommentItem({ comment, postId, onUpdate, onDelete, depth = 0 }) {
                 Delete
               </button>
             </>
+          )}
+
+          {/* Report — only shown for other users comments */}
+          {!localComment.isAuthor && isLoggedIn && (
+            <ReportButton targetId={localComment.id} reportType="COMMENT" />
           )}
 
           {/* Toggle replies */}

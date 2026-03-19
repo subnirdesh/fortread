@@ -56,7 +56,7 @@ const Header = ({ className, variant = 'solid' }) => {
                       : "text-gray-700 hover:text-indigo-600 hover:bg-indigo-50"
                   )}
                 >
-                  Search
+                  Discover
                 </Button>
               </Link>
               

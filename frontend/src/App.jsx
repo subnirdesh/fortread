@@ -13,24 +13,20 @@ import CreatePostPage from './pages/CreatePostPage';
 import MyFortsPage from './pages/MyFortsPage';
 import AdminFortsPage from './pages/AdminFortPage';
 import PostDetailPage from './pages/PostDetailPage';
+import FortManagePage from './pages/FortManagePage';
+import ModDashboardPage from './pages/ModDashboardPage';
 
 import { Toaster } from '@/components/ui/sonner';
 
 const ProtectedRoute = ({ children }) => {
-  if (!authService.isAuthenticated()) {
-    return <Navigate to="/login" replace />;
-  }
+  if (!authService.isAuthenticated()) return <Navigate to="/login" replace />;
   return children;
 };
 
 const AdminRoute = ({ children }) => {
-  if (!authService.isAuthenticated()) {
-    return <Navigate to="/login" replace />;
-  }
+  if (!authService.isAuthenticated()) return <Navigate to="/login" replace />;
   const roles = authService.getRoles?.() ?? [];
-  if (!roles.includes('ROLE_ADMIN')) {
-    return <Navigate to="/" replace />;
-  }
+  if (!roles.includes('ROLE_ADMIN')) return <Navigate to="/" replace />;
   return children;
 };
 
@@ -43,49 +39,35 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/oauth2/redirect" element={<OAuth2Redirect />} />
 
-        {/* Book Routes */}
+        {/* Books */}
         <Route path="/books/search" element={<BookSearch />} />
-        <Route
-          path="/books/:googleBooksId"
-          element={<ProtectedRoute><BookDetail /></ProtectedRoute>}
-        />
+        <Route path="/books/:googleBooksId" element={<ProtectedRoute><BookDetail /></ProtectedRoute>} />
 
         {/* Library */}
-        <Route
-          path="/library"
-          element={<ProtectedRoute><LibraryPage /></ProtectedRoute>}
-        />
+        <Route path="/library" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+
+        {/* IMPORTANT: /forts/posts/:postId MUST come before /forts/:fortName */}
+        <Route path="/forts/posts/:postId" element={<PostDetailPage />} />
 
         {/* Forts */}
         <Route path="/forts" element={<FortsPage />} />
         <Route path="/forts/:fortName" element={<FortDetailPage />} />
-        <Route
-          path="/forts/:fortName/new-post"
-          element={<ProtectedRoute><CreatePostPage /></ProtectedRoute>}
-        />
-        <Route
-          path="/my-forts"
-          element={<ProtectedRoute><MyFortsPage /></ProtectedRoute>}
-        />
+        <Route path="/forts/:fortName/new-post" element={<ProtectedRoute><CreatePostPage /></ProtectedRoute>} />
+        <Route path="/forts/:fortName/manage" element={<ProtectedRoute><FortManagePage /></ProtectedRoute>} />
+        <Route path="/forts/:fortName/mod" element={<ProtectedRoute><ModDashboardPage /></ProtectedRoute>} />
 
-        {/* Post detail*/}
-        <Route path="/forts/posts/:postId" element={<PostDetailPage />} />
+        {/* My Forts */}
+        <Route path="/my-forts" element={<ProtectedRoute><MyFortsPage /></ProtectedRoute>} />
 
         {/* Admin */}
-        <Route
-          path="/admin/forts"
-          element={<AdminRoute><AdminFortsPage /></AdminRoute>}
-        />
+        <Route path="/admin/forts" element={<AdminRoute><AdminFortsPage /></AdminRoute>} />
 
         {/* Fallback */}
-        <Route
-          path="*"
-          element={
-            authService.isAuthenticated()
-              ? <Navigate to="/library" replace />
-              : <Navigate to="/login" replace />
-          }
-        />
+        <Route path="*" element={
+          authService.isAuthenticated()
+            ? <Navigate to="/library" replace />
+            : <Navigate to="/login" replace />
+        } />
       </Routes>
     </BrowserRouter>
   );
