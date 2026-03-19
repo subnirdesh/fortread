@@ -56,3 +56,15 @@ app:
   google-books:
     base-url: https://www.googleapis.com/books/v1
     api-key: ${GOOGLE_BOOKS_API_KEY:} # Optional
+
+recommendation:
+    gemini:
+      api-key: ${GEMINI_API_KEY}
+      model: gemini-1.5-flash
+      max-output-tokens: 300
+      temperature: 0.7
+      base-url: https://generativelanguage.googleapis.com/v1beta/models
+
+    shelves:
+      books-per-shelf: 10
+      fetch-multiplier: 3
