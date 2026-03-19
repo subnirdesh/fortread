@@ -51,4 +51,15 @@ public class FortMember extends BaseEntity {
     @Column(name = "last_active_at")
     private LocalDateTime lastActiveAt;
 
+    @Column(name = "is_banned")
+    @Builder.Default
+    private Boolean isBanned = false;
+
+    @Column(name = "strike_count")
+    @Builder.Default
+    private Integer strikeCount = 0;
+
+    @Column(name = "ban_reason", columnDefinition = "TEXT")
+    private String banReason;
+
 }

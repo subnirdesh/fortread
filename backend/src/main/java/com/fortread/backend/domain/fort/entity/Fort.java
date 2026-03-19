@@ -7,6 +7,9 @@ import com.fortread.backend.domain.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @Table(name = "forts")
 @NoArgsConstructor
@@ -42,9 +45,6 @@ public class Fort extends BaseEntity {
     @Builder.Default
     private FortStatus status = FortStatus.PENDING;
 
-    @Column(columnDefinition = "TEXT")
-    private String rules; // JSON
-
     @Column(name = "member_count")
     @Builder.Default
     private Integer memberCount = 1;
@@ -69,4 +69,15 @@ public class Fort extends BaseEntity {
 
     @Column(name = "archived_reason", columnDefinition = "TEXT")
     private String archivedReason;
+
+    @Column(name = "cover_image_url")
+    private String coverImageUrl;
+
+    @Column(name = "rules_summary", columnDefinition = "TEXT")
+    private String rulesSummary; // Short rules blurb shown on fort header
+
+    @OneToMany(mappedBy = "fort", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("ruleNumber ASC")
+    @Builder.Default
+    private List<FortRule> rules = new ArrayList<>();
 }
