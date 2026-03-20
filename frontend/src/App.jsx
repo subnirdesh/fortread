@@ -15,6 +15,8 @@ import AdminFortsPage from './pages/AdminFortPage';
 import PostDetailPage from './pages/PostDetailPage';
 import FortManagePage from './pages/FortManagePage';
 import ModDashboardPage from './pages/ModDashboardPage';
+import DiscoverPage from './pages/DiscoverPage';
+
 
 import { Toaster } from '@/components/ui/sonner';
 
@@ -42,6 +44,7 @@ function App() {
         {/* Books */}
         <Route path="/books/search" element={<BookSearch />} />
         <Route path="/books/:googleBooksId" element={<ProtectedRoute><BookDetail /></ProtectedRoute>} />
+        <Route path="/discover" element={<ProtectedRoute> <DiscoverPage /> </ProtectedRoute>} />
 
         {/* Library */}
         <Route path="/library" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />

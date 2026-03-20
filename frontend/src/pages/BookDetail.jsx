@@ -103,7 +103,7 @@ const BookDetail = () => {
 
   const checkIfSaved = async () => {
     // Don't check if user is not logged in
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem('accessToken');
     if (!token) {
       console.log('No auth token, skipping saved status check');
       setCheckingStatus(false);

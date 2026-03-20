@@ -46,7 +46,7 @@ const Header = ({ className, variant = 'solid' }) => {
                 </Button>
               </Link>
 
-              <Link to="/books/search">
+              <Link to="/discover">
                 <Button
                   variant="ghost"
                   className={cn(
