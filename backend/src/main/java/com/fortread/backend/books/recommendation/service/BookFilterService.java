@@ -7,5 +7,4 @@ import java.util.List;
 public interface BookFilterService {
     List<GoogleBookItem> filterAndDeduplicate(List<GoogleBookItem> rawItems, int maxResults);
 
-    boolean passesQualityCheck(GoogleBookItem item);
 }
