@@ -42,4 +42,9 @@ public interface FortMemberRepository extends JpaRepository<FortMember,Long> {
             "AND fm.isFavorite = true ORDER BY fm.lastActiveAt DESC")
     Page<FortMember> findUserFavoriteForts(@Param("userId") Long userId, Pageable pageable);
 
+    @Query("SELECT COUNT(fm) FROM FortMember fm WHERE fm.user.email = :email AND fm.isBanned = false")
+    int countByUserEmailAndIsBannedFalse(@Param("email") String email);
+
+
+
 }

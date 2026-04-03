@@ -39,6 +39,18 @@ public class JwtAuthenticationFilter  extends OncePerRequestFilter {
                                     @NonNull FilterChain filterChain
     ) throws ServletException, IOException {
 
+
+
+        String path = request.getServletPath();
+
+        if (path.startsWith("/swagger-ui") ||
+                path.startsWith("/v3/api-docs") ||
+                path.equals("/v3/api-docs") ||
+                path.startsWith("/webjars")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         // 1. Gets Authorization header
         final String authHeader=request.getHeader("Authorization");
 
@@ -47,6 +59,7 @@ public class JwtAuthenticationFilter  extends OncePerRequestFilter {
             filterChain.doFilter(request,response);
             return;
         }
+
 
         try{
 

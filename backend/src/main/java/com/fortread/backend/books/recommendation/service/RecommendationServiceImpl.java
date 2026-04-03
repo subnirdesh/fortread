@@ -1,6 +1,5 @@
 package com.fortread.backend.books.recommendation.service;
 
-
 import com.fortread.backend.books.recommendation.config.RecommendationConfig;
 import com.fortread.backend.books.recommendation.dto.*;
 import com.fortread.backend.books.search.dto.BookSearchItemResponse;
@@ -19,37 +18,74 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Recommendation service — DB-backed caching via BookCacheService.
+ * Recommendation service with DB-backed caching.
  *
- * Flow for discover():
- *  1. Normalise prompt → generate prompt key
- *  2. Check DB cache → return if fresh hit
- *  3. MISS → call Gemini + Google Books + filter
- *  4. Save result to DB cache
- *  5. Return result
+ * Shelf data sources:
+ *  TRENDING       → NYT Hardcover Fiction bestseller list  (real cultural relevance)
+ *  ACCLAIMED      → NYT Hardcover Nonfiction bestseller list
+ *  QUICK_READS    → Google Books (short novels filter)
+ *  MIND_EXPANDING → Google Books (non-fiction subject filter)
+ *  AI_CURATED     → Gemini intent extraction + Google Books
  *
- * Flow for getStaticShelves():
- *  1. Check DB for all 4 shelf types
- *  2. For each shelf: fresh hit → use DB, stale/missing → fetch from Google Books
- *  3. Save any newly fetched shelves to DB
- *  4. Return all 4 shelves
+ * Each NYT shelf: NytClient → NytEnrichmentService → BookFilterService → DB cache
+ * Each Google shelf: GoogleBooksClient → BookFilterService → DB cache
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class RecommendationServiceImpl implements RecommendationService {
 
-    private final GeminiClient       geminiClient;
-    private final GoogleBooksClient  googleBooksClient;
-    private final BookFilterService  bookFilterService;
+    private final GeminiClient         geminiClient;
+    private final GoogleBooksClient    googleBooksClient;
+    private final BookFilterService    bookFilterService;
     private final RecommendationConfig config;
-    private final BookCacheService   bookCacheService;
+    private final BookCacheService     bookCacheService;
+    private final NytClient            nytClient;
+    private final NytEnrichmentService nytEnrichmentService;
+
+    // ── Shelf definitions ──────────────────────────────────────────────────────
+    // NYT_TRENDING and NYT_ACCLAIMED use NytClient as source.
+    // QUICK_READS and MIND_EXPANDING use Google Books directly.
+
+    private enum ShelfSource { NYT_TRENDING, NYT_ACCLAIMED, GOOGLE_BOOKS }
+
+    private record StaticShelfDef(
+            String shelfType,
+            String title,
+            String subtitle,
+            ShelfSource source,
+            String googleBooksQuery     // only used when source = GOOGLE_BOOKS
+    ) {}
 
     private static final List<StaticShelfDef> STATIC_SHELF_DEFS = List.of(
-            new StaticShelfDef("TRENDING",       "Captivating the world right now",          "The books everyone is talking about",              "bestseller fiction 2024"),
-            new StaticShelfDef("QUICK_READS",    "Finish before Monday",                     "Under 250 pages — satisfying and complete",        "short novels literary fiction"),
-            new StaticShelfDef("ACCLAIMED",      "Critically acclaimed this year",            "Prize winners and editor's darlings",              "booker prize winner literary 2024"),
-            new StaticShelfDef("MIND_EXPANDING", "Expand your mind",                         "Non-fiction that genuinely changes how you think", "popular science philosophy self-improvement")
+            new StaticShelfDef(
+                    "TRENDING",
+                    "Captivating the world right now",
+                    "This week's NYT bestsellers",
+                    ShelfSource.NYT_TRENDING,
+                    null
+            ),
+            new StaticShelfDef(
+                    "ACCLAIMED",
+                    "Critically acclaimed right now",
+                    "NYT bestselling nonfiction — ideas that matter",
+                    ShelfSource.NYT_ACCLAIMED,
+                    null
+            ),
+            new StaticShelfDef(
+                    "QUICK_READS",
+                    "Finish before Monday",
+                    "Under 250 pages — satisfying and complete",
+                    ShelfSource.GOOGLE_BOOKS,
+                    "short novels literary fiction"
+            ),
+            new StaticShelfDef(
+                    "MIND_EXPANDING",
+                    "Expand your mind",
+                    "Non-fiction that genuinely changes how you think",
+                    ShelfSource.GOOGLE_BOOKS,
+                    "popular science philosophy self-improvement"
+            )
     );
 
     // ── Public API ─────────────────────────────────────────────────────────────
@@ -57,12 +93,12 @@ public class RecommendationServiceImpl implements RecommendationService {
     @Override
     public DiscoverResponse discover(String prompt) {
         String promptKey = normalisePrompt(prompt);
-        log.info("Discover request. promptKey='{}'", promptKey);
+        log.info("Discover: promptKey='{}'", promptKey);
 
-        // 1. Check DB cache first
+        // 1. Check DB cache
         Optional<BookShelfDto> cached = bookCacheService.getDiscoverResult(promptKey);
         if (cached.isPresent()) {
-            log.info("Cache HIT — discover: '{}'", promptKey);
+            log.info("Cache HIT — discover '{}'", promptKey);
             return DiscoverResponse.builder()
                     .aiShelf(cached.get())
                     .staticShelves(Collections.emptyList())
@@ -70,10 +106,10 @@ public class RecommendationServiceImpl implements RecommendationService {
         }
 
         // 2. Cache MISS — call Gemini + Google Books
-        log.info("Cache MISS — calling Gemini for: '{}'", promptKey);
+        log.info("Cache MISS — calling Gemini for '{}'", promptKey);
         GeminiIntentDto intent = geminiClient.extractIntent(prompt);
 
-        List<BookSearchItemResponse> books = fetchAndFilter(
+        List<BookSearchItemResponse> books = fetchAndFilterFromGoogle(
                 intent.getGoogleBooksQuery(),
                 config.getShelves().getBooksPerShelf()
         );
@@ -86,11 +122,11 @@ public class RecommendationServiceImpl implements RecommendationService {
                 .books(books)
                 .build();
 
-        // 3. Save to DB cache asynchronously — don't block the response
+        // 3. Persist to DB
         try {
             bookCacheService.saveDiscoverResult(promptKey, prompt, aiShelf);
         } catch (Exception e) {
-            log.warn("Failed to persist discover cache, continuing: {}", e.getMessage());
+            log.warn("Failed to persist discover cache: {}", e.getMessage());
         }
 
         return DiscoverResponse.builder()
@@ -107,37 +143,33 @@ public class RecommendationServiceImpl implements RecommendationService {
 
         for (StaticShelfDef def : STATIC_SHELF_DEFS) {
 
-            // 1. Check DB cache for this shelf type
-            Optional<BookShelfDto> cached = bookCacheService.getShelf(def.type());
-
+            // 1. Check DB cache
+            Optional<BookShelfDto> cached = bookCacheService.getShelf(def.shelfType());
             if (cached.isPresent()) {
-                log.info("Cache HIT — shelf: '{}'", def.type());
+                log.info("Cache HIT — shelf '{}'", def.shelfType());
                 shelves.add(cached.get());
                 continue;
             }
 
-            // 2. Cache MISS — fetch from Google Books
-            log.info("Cache MISS — fetching shelf: '{}'", def.type());
+            // 2. Cache MISS — fetch from correct source
+            log.info("Cache MISS — fetching shelf '{}'", def.shelfType());
             try {
-                List<BookSearchItemResponse> books = fetchAndFilter(
-                        def.query(),
-                        config.getShelves().getBooksPerShelf()
-                );
+                List<BookSearchItemResponse> books = fetchShelfBooks(def);
 
                 BookShelfDto shelf = BookShelfDto.builder()
                         .title(def.title())
                         .subtitle(def.subtitle())
                         .matchTag(null)
-                        .shelfType(def.type())
+                        .shelfType(def.shelfType())
                         .books(books)
                         .build();
 
-                // 3. Persist to DB
+                // 3. Persist to DB cache
                 bookCacheService.saveShelf(shelf);
                 shelves.add(shelf);
 
             } catch (Exception e) {
-                log.error("Failed to load shelf '{}': {}", def.type(), e.getMessage());
+                log.error("Failed to load shelf '{}': {}", def.shelfType(), e.getMessage());
             }
         }
 
@@ -147,21 +179,58 @@ public class RecommendationServiceImpl implements RecommendationService {
                 .build();
     }
 
-    // ── Prompt normalisation ───────────────────────────────────────────────────
+    // ── Private shelf fetching ─────────────────────────────────────────────────
 
-    public String normalisePrompt(String prompt) {
-        if (prompt == null) return "";
-        String normalised = prompt.toLowerCase()
-                .replaceAll("[^a-z0-9\\s]", "")
-                .replaceAll("\\s+", " ")
-                .trim();
-        // Truncate to 255 chars to fit the DB column
-        return normalised.length() > 255 ? normalised.substring(0, 255) : normalised;
+    /**
+     * Routes shelf fetching to the correct source based on ShelfSource enum.
+     */
+    private List<BookSearchItemResponse> fetchShelfBooks(StaticShelfDef def) {
+        return switch (def.source()) {
+            case NYT_TRENDING  -> fetchFromNyt(nytClient.fetchTrending(),    def.shelfType());
+            case NYT_ACCLAIMED -> fetchFromNyt(nytClient.fetchAcclaimed(),   def.shelfType());
+            case GOOGLE_BOOKS  -> fetchAndFilterFromGoogle(def.googleBooksQuery(),
+                    config.getShelves().getBooksPerShelf());
+        };
     }
 
-    // ── Private helpers ────────────────────────────────────────────────────────
+    /**
+     * Fetches and enriches NYT bestseller books.
+     * NYT → enrich with Google Books covers → filter junk → return clean list.
+     */
+    private List<BookSearchItemResponse> fetchFromNyt(
+            List<NytBookItem> nytBooks, String shelfType) {
 
-    private List<BookSearchItemResponse> fetchAndFilter(String query, int maxResults) {
+        if (nytBooks.isEmpty()) {
+            log.warn("NYT returned empty list for shelf '{}', falling back to Google Books", shelfType);
+            return fetchAndFilterFromGoogle(nytFallbackQuery(shelfType),
+                    config.getShelves().getBooksPerShelf());
+        }
+
+        // Enrich NYT books with Google Books metadata
+        List<BookSearchItemResponse> enriched = nytEnrichmentService.enrich(
+                nytBooks,
+                config.getShelves().getBooksPerShelf()
+        );
+
+        log.info("NYT shelf '{}': {} books after enrichment", shelfType, enriched.size());
+        return enriched;
+    }
+
+    /**
+     * Fallback Google Books query if NYT API fails or returns nothing.
+     */
+    private String nytFallbackQuery(String shelfType) {
+        return switch (shelfType) {
+            case "TRENDING"  -> "bestseller fiction 2024";
+            case "ACCLAIMED" -> "bestseller nonfiction 2024";
+            default          -> "popular books 2024";
+        };
+    }
+
+    /**
+     * Standard Google Books fetch + BookFilterService dedup/quality filter.
+     */
+    private List<BookSearchItemResponse> fetchAndFilterFromGoogle(String query, int maxResults) {
         int fetchSize = maxResults * config.getShelves().getFetchMultiplier();
         log.debug("Google Books fetch: query='{}', fetchSize={}", query, fetchSize);
 
@@ -172,7 +241,9 @@ public class RecommendationServiceImpl implements RecommendationService {
                 .build();
         searchRequest.applyDefaults();
 
-        GoogleBooksApiResponse apiResponse = googleBooksClient.searchBooks(searchRequest, 0, fetchSize);
+        GoogleBooksApiResponse apiResponse = googleBooksClient.searchBooks(
+                searchRequest, 0, fetchSize
+        );
 
         if (apiResponse == null || apiResponse.getItems() == null) {
             log.warn("Google Books returned no results for: '{}'", query);
@@ -187,6 +258,19 @@ public class RecommendationServiceImpl implements RecommendationService {
                 .map(this::mapToBookCard)
                 .toList();
     }
+
+    // ── Prompt normalisation ───────────────────────────────────────────────────
+
+    public String normalisePrompt(String prompt) {
+        if (prompt == null) return "";
+        String normalised = prompt.toLowerCase()
+                .replaceAll("[^a-z0-9\\s]", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return normalised.length() > 255 ? normalised.substring(0, 255) : normalised;
+    }
+
+    // ── Mapping helpers ────────────────────────────────────────────────────────
 
     private BookSearchItemResponse mapToBookCard(GoogleBookItem item) {
         GoogleVolumeInfo info = item.getVolumeInfo();
@@ -215,6 +299,4 @@ public class RecommendationServiceImpl implements RecommendationService {
         if (text == null) return null;
         return text.length() <= max ? text : text.substring(0, max - 3) + "...";
     }
-
-    private record StaticShelfDef(String type, String title, String subtitle, String query) {}
 }

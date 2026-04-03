@@ -71,6 +71,16 @@ public class SecurityBeansConfig {
                 // Configure endpoint access rule
                 .authorizeHttpRequests(auth -> auth
 
+
+
+                        // Swagger endpoints
+                        .requestMatchers(
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**",
+                                "/v3/api-docs",
+                                "/swagger-ui.html"
+                        ).permitAll()
+
                         //Public endpoints
                         .requestMatchers(
                                 "/api/auth/**",
@@ -78,9 +88,7 @@ public class SecurityBeansConfig {
                                 "/oauth2/**",
                                 "/login/oauth2/**",
                                 "/api/books/search/**",
-                                "/api/recommendations/**",
-                                "/api/forts/**"
-
+                                "/api/recommendations/**"
                         ).permitAll() // login register
 
                         // All other endpoints require authentication

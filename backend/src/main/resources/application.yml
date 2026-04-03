@@ -68,3 +68,10 @@ recommendation:
     shelves:
       books-per-shelf: 10
       fetch-multiplier: 3
+
+nyt:
+  nyt.api-key=${NYT_TIME_API_KEY}
+  nyt.base-url=https://api.nytimes.com/svc/books/v3
+  nyt.trending-list=hardcover-fiction
+  nyt.acclaimed-list=hardcover-nonfiction
+

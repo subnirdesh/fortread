@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/library")
@@ -70,6 +71,9 @@ public class BookLibraryController {
             @PathVariable String googleBooksId,
             Authentication authentication) {
 
+        if (authentication == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not logged in");
+        }
         String userEmail = authentication.getName();
         SavedBookResponse response = bookLibraryService.getSavedBookDetails(
                 googleBooksId, userEmail);
@@ -87,6 +91,10 @@ public class BookLibraryController {
     public ResponseEntity<ApiResponse<Boolean>> isBookSaved(
             @PathVariable String googleBooksId,
             Authentication authentication) {
+
+        if (authentication == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not logged in");
+        }
 
         String userEmail = authentication.getName();
         boolean isSaved = bookLibraryService.isBookSaved(googleBooksId, userEmail);
@@ -149,6 +157,11 @@ public class BookLibraryController {
     @GetMapping("/stats")
     public ResponseEntity<ApiResponse<LibraryStatsResponse>> getLibraryStats(
             Authentication authentication) {
+
+
+        if (authentication == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not logged in");
+        }
 
         String userEmail = authentication.getName();
         LibraryStatsResponse stats = bookLibraryService.getLibraryStats(userEmail);
