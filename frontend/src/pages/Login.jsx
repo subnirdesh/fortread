@@ -15,13 +15,14 @@ const Login = () => {
       <Header variant="transparent" />
 
       <main className="relative flex flex-1 items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-        {/* Subtle background gradient */}
+        {/* Subtle background gradient blobs */}
         <div className="pointer-events-none absolute inset-0">
           <div className="absolute -top-40 right-[-10%] h-96 w-96 rounded-full bg-gradient-to-br from-[#635BFF]/10 via-[#7C3AED]/5 to-transparent blur-3xl" />
           <div className="absolute bottom-[-20%] left-[-10%] h-96 w-96 rounded-full bg-gradient-to-br from-[#00D4FF]/10 via-[#635BFF]/5 to-transparent blur-3xl" />
         </div>
 
         <div className="relative z-10 w-full max-w-md">
+          {/* Header */}
           <div className="mb-8 text-center">
             <p className="text-sm font-semibold uppercase tracking-wider text-[#635BFF]">
               Sign in
@@ -34,8 +35,10 @@ const Login = () => {
             </p>
           </div>
 
-          <Card className="border-gray-200 bg-white p-8 shadow-lg">
+          {/* Card */}
+          <Card className="border-gray-200 bg-white p-8 shadow-lg rounded-2xl">
             <div className="space-y-6">
+              {/* Google Login Button */}
               <Button
                 onClick={handleGoogleLogin}
                 className="group flex h-14 w-full items-center justify-center gap-3 rounded-lg bg-gradient-to-r from-[#635BFF] to-[#7C3AED] text-base font-semibold text-white shadow-lg shadow-[#635BFF]/25 hover:shadow-xl hover:shadow-[#635BFF]/40 hover:from-[#5851E6] hover:to-[#6D28D9] transition-all"
@@ -64,6 +67,7 @@ const Login = () => {
                 <span>Continue with Google</span>
               </Button>
 
+              {/* Info Highlights */}
               <div className="space-y-3 text-sm text-gray-600">
                 <div className="flex items-center gap-3">
                   <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#635BFF]/10">
@@ -91,6 +95,7 @@ const Login = () => {
                 </div>
               </div>
 
+              {/* Terms */}
               <div className="pt-4 border-t border-gray-200">
                 <p className="text-xs leading-relaxed text-gray-500">
                   By continuing, you agree to our{' '}

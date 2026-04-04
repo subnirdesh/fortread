@@ -1,122 +1,149 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Flag, ChevronDown, Loader2 } from 'lucide-react';
+import { Flag, ChevronDown, Loader2, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import fortService from '../../services/fortService';
-import authService from '../../services/authService';
+
+/**
+ * ReportButton — inline report trigger with reason dropdown.
+ * Used in PostCard and CommentSection.
+ *
+ * Props:
+ *  targetId   — post ID or comment ID
+ *  reportType — "POST" | "COMMENT"
+ */
 
 const REPORT_REASONS = [
-  { value: 'SPAM', label: 'Spam' },
-  { value: 'HATE_SPEECH', label: 'Hate speech' },
-  { value: 'SPOILERS', label: 'Unmarked spoilers' },
-  { value: 'MISINFORMATION', label: 'Misinformation' },
-  { value: 'HARASSMENT', label: 'Harassment' },
-  { value: 'OFF_TOPIC', label: 'Off topic' },
-  { value: 'OTHER', label: 'Other' },
+  { value: 'SPAM',              label: 'Spam or self-promotion' },
+  { value: 'HARASSMENT',       label: 'Harassment or bullying' },
+  { value: 'HATE_SPEECH',      label: 'Hate speech' },
+  { value: 'MISINFORMATION',   label: 'Misinformation' },
+  { value: 'INAPPROPRIATE',    label: 'Inappropriate content' },
+  { value: 'COPYRIGHT',        label: 'Copyright violation' },
+  { value: 'OTHER',            label: 'Other' },
 ];
 
-export default function ReportButton({ targetId, reportType, className = '' }) {
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState(null);
-  const [description, setDescription] = useState('');
+const ReportButton = ({ targetId, reportType }) => {
+  const [open, setOpen]           = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const ref = useRef(null);
+  const [submitted, setSubmitted]   = useState(false);
+  const [selected, setSelected]     = useState(null);
+  const [details, setDetails]       = useState('');
+  const dropdownRef = useRef(null);
 
   // Close on outside click
   useEffect(() => {
-    function handle(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
-  }, []);
+    if (!open) return;
+    const handler = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
 
-  async function handleSubmit() {
-    if (!authService.isAuthenticated()) {
-      toast.error('Log in to report content');
-      return;
-    }
-    if (!selected) return;
+  const handleToggle = (e) => {
+    e.stopPropagation();
+    if (submitted) return;
+    setOpen(v => !v);
+  };
+
+  const handleSubmit = async (e) => {
+    e.stopPropagation();
+    if (!selected) { toast.error('Please select a reason'); return; }
     setSubmitting(true);
     try {
       await fortService.createReport({
-        reportType,
         targetId,
+        reportType,
         reason: selected,
-        description: description.trim() || null,
+        details: details.trim() || null,
       });
-      toast.success('Report submitted — thank you');
+      setSubmitted(true);
       setOpen(false);
-      setSelected(null);
-      setDescription('');
-    } catch (err) {
-      if (err.response?.status === 409) {
-        toast.error('You have already reported this');
-      } else {
-        toast.error('Failed to submit report');
-      }
+      toast.success('Report submitted — thank you');
+    } catch {
+      toast.error('Failed to submit report');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  if (submitted) {
+    return (
+      <span className="flex items-center gap-1 text-xs text-green-600 font-medium">
+        <Check className="h-3 w-3" /> Reported
+      </span>
+    );
   }
 
   return (
-    <div className={`relative ${className}`} ref={ref}>
+    <div className="relative" ref={dropdownRef}>
       <button
-        onClick={(e) => { e.stopPropagation(); setOpen(v => !v); }}
+        onClick={handleToggle}
         className="flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 transition-colors font-medium"
       >
         <Flag className="h-3 w-3" />
         Report
+        <ChevronDown className={`h-3 w-3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div className="absolute right-0 top-6 z-50 w-64 bg-white rounded-2xl border border-indigo-100 shadow-xl p-4"
-             onClick={e => e.stopPropagation()}>
-          <p className="text-sm font-semibold text-gray-800 mb-3">Why are you reporting this?</p>
+        <div
+          onClick={e => e.stopPropagation()}
+          className="absolute z-50 bottom-full mb-2 right-0 w-64 bg-white rounded-xl border border-indigo-100 shadow-xl shadow-indigo-100/40 overflow-hidden"
+        >
+          {/* Header */}
+          <div className="px-3 py-2.5 border-b border-indigo-50 bg-indigo-50/50">
+            <p className="text-xs font-semibold text-indigo-700">
+              Report {reportType === 'POST' ? 'post' : 'comment'}
+            </p>
+          </div>
 
-          <div className="space-y-1 mb-3">
-            {REPORT_REASONS.map(r => (
+          {/* Reasons */}
+          <div className="py-1">
+            {REPORT_REASONS.map(reason => (
               <button
-                key={r.value}
-                onClick={() => setSelected(r.value)}
-                className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-all ${
-                  selected === r.value
-                    ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-medium'
-                    : 'text-gray-700 hover:bg-indigo-50'
+                key={reason.value}
+                onClick={() => setSelected(reason.value)}
+                className={`w-full text-left px-3 py-2 text-xs transition-colors flex items-center justify-between ${
+                  selected === reason.value
+                    ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                    : 'text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                {r.label}
+                {reason.label}
+                {selected === reason.value && (
+                  <Check className="h-3 w-3 text-indigo-600 flex-shrink-0" />
+                )}
               </button>
             ))}
           </div>
 
-          {selected === 'OTHER' && (
+          {/* Optional details */}
+          <div className="px-3 pb-3 border-t border-indigo-50 pt-2">
             <textarea
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              placeholder="Tell us more..."
+              value={details}
+              onChange={e => setDetails(e.target.value)}
+              placeholder="Additional details (optional)"
+              maxLength={500}
               rows={2}
-              className="w-full text-xs border border-indigo-200 rounded-xl px-3 py-2 mb-3 resize-none text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white"
+              className="w-full text-xs rounded-lg border border-indigo-100 px-2 py-1.5 resize-none focus:outline-none focus:border-indigo-300 text-gray-700 placeholder:text-gray-400 bg-white"
             />
-          )}
-
-          <div className="flex gap-2">
-            <button
-              onClick={() => setOpen(false)}
-              className="flex-1 px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-600 hover:bg-gray-50 transition-colors"
-            >
-              Cancel
-            </button>
             <button
               onClick={handleSubmit}
-              disabled={!selected || submitting}
-              className="flex-1 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold hover:shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1"
+              disabled={submitting || !selected}
+              className="mt-2 w-full py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white text-xs font-semibold disabled:opacity-40 hover:shadow-md transition-all flex items-center justify-center gap-1"
             >
-              {submitting ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Submit'}
+              {submitting
+                ? <><Loader2 className="h-3 w-3 animate-spin" /> Submitting...</>
+                : 'Submit report'}
             </button>
           </div>
         </div>
       )}
     </div>
   );
-}
+};
+
+export default ReportButton;

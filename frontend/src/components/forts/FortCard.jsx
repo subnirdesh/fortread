@@ -1,104 +1,94 @@
 import React from 'react';
 import { Users, FileText, Shield } from 'lucide-react';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
 
 const FortCard = ({ fort, onJoin }) => {
   const navigate = useNavigate();
 
-  const getFortTypeColor = (type) => {
-    const colors = {
-      BOOK: 'bg-blue-100 text-blue-700 border-blue-200',
-      GENRE: 'bg-purple-100 text-purple-700 border-purple-200',
-      GENERAL: 'bg-green-100 text-green-700 border-green-200',
-      TOPIC: 'bg-orange-100 text-orange-700 border-orange-200',
-    };
-    return colors[type] || colors.GENERAL;
-  };
-
   const getFortTypeLabel = (type) => {
-    return type?.replace('_', ' ').toLowerCase()
-      .split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
+    return type?.replace('_', ' ').toUpperCase() || 'GENERAL';
   };
 
   return (
-    <Card className="group border border-indigo-100 bg-white/80 backdrop-blur-sm hover:shadow-xl hover:border-indigo-300 transition-all duration-300 overflow-hidden">
-      {/* Banner/Icon */}
-      <div className="h-24 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 relative">
-        <div className="absolute inset-0 bg-gradient-to-br from-indigo-400/30 via-purple-400/30 to-pink-400/30 backdrop-blur-sm" />
-        
-        {/* Fort Type Badge */}
-        <div className="absolute top-3 right-3">
-          <Badge className={`${getFortTypeColor(fort.fortType)} font-semibold`}>
-            {getFortTypeLabel(fort.fortType)}
-          </Badge>
-        </div>
-      </div>
+    <div 
+      className="group relative flex flex-col bg-white border border-[#1a1612]/10 rounded-sm overflow-hidden hover:shadow-[0_12px_32px_rgba(26,22,18,0.08)] hover:-translate-y-1 transition-all duration-300"
+    >
+      {/* Animated Top Hairline (Terracotta) */}
+      <div className="absolute top-0 left-0 right-0 h-[2px] bg-[#c0614a] transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-500 ease-out z-10" />
 
       {/* Content */}
-      <div className="p-6">
-        {/* Fort Name */}
-        <h3 className="text-xl font-bold mb-2 bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent group-hover:from-indigo-700 group-hover:to-purple-700 transition-all">
+      <div className="p-6 md:p-8 flex flex-col flex-1">
+        
+        {/* Meta Row: Type Badge & Mod Status */}
+        <div className="flex items-start justify-between mb-4 gap-2">
+          <span className="inline-block text-[10px] font-bold uppercase tracking-[0.15em] text-[#c0614a] bg-[#c0614a]/5 px-2.5 py-1 rounded-sm border border-[#c0614a]/10">
+            {getFortTypeLabel(fort.fortType)}
+          </span>
+          
+          {fort.isModerator && (
+            <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-[#9a7320] bg-[#9a7320]/5 px-2 py-1 rounded-sm border border-[#9a7320]/10">
+              <Shield size={12} strokeWidth={2.5} />
+              Mod
+            </span>
+          )}
+        </div>
+
+        {/* Title */}
+        <h3 
+          onClick={() => navigate(`/forts/${fort.name}`)}
+          className="font-serif text-2xl font-bold text-[#1a1612] mb-3 line-clamp-1 cursor-pointer group-hover:text-[#c0614a] transition-colors"
+        >
           {fort.displayName}
         </h3>
-
+        
         {/* Description */}
-        <p className="text-sm text-gray-600 mb-4 line-clamp-2">
+        <p className="text-[13px] text-[#7a6e62] line-clamp-2 leading-relaxed mb-6 flex-1">
           {fort.description}
         </p>
 
-        {/* Stats */}
-        <div className="flex items-center gap-4 mb-4 text-sm text-gray-500">
-          <div className="flex items-center gap-1">
-            <Users className="h-4 w-4 text-indigo-500" />
-            <span className="font-medium">
-              {fort.memberCount?.toLocaleString() || 0}
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
-            <FileText className="h-4 w-4 text-purple-500" />
-            <span className="font-medium">
-              {fort.postCount?.toLocaleString() || 0}
-            </span>
-          </div>
-          {fort.isModerator && (
-            <div className="ml-auto">
-              <Shield className="h-4 w-4 text-yellow-500" />
+        {/* Stats & Actions Container */}
+        <div className="mt-auto pt-5 border-t border-[#1a1612]/10 flex flex-col gap-5">
+          
+          {/* Stats */}
+          <div className="flex items-center gap-5 text-[11px] text-[#7a6e62] font-medium tracking-wide uppercase">
+            <div className="flex items-center gap-1.5">
+              <Users size={14} className="opacity-60" />
+              <span className="text-[#1a1612] font-bold">{fort.memberCount?.toLocaleString() || 0}</span> members
             </div>
-          )}
+            <div className="flex items-center gap-1.5">
+              <FileText size={14} className="opacity-60" />
+              <span className="text-[#1a1612] font-bold">{fort.postCount?.toLocaleString() || 0}</span> posts
+            </div>
+          </div>
+
+          {/* Buttons */}
+          <div className="flex gap-2">
+            <button
+              onClick={() => navigate(`/forts/${fort.name}`)}
+              className="flex-1 h-10 flex items-center justify-center rounded-sm border border-[#1a1612]/20 text-[#1a1612] hover:bg-[#ede6d6] hover:border-[#1a1612]/40 text-[11px] font-bold uppercase tracking-[0.1em] transition-all"
+            >
+              Enter Fort
+            </button>
+            
+            {!fort.isMember && onJoin && (
+              <button
+                onClick={() => onJoin(fort.name)}
+                className="flex-1 h-10 flex items-center justify-center rounded-sm bg-[#1a1612] text-[#f5f0e8] hover:bg-[#c0614a] hover:text-white text-[11px] font-bold uppercase tracking-[0.1em] transition-colors shadow-sm"
+              >
+                Join
+              </button>
+            )}
+            
+            {fort.isMember && (
+              <div className="flex-1 h-10 flex items-center justify-center rounded-sm bg-[#f5f0e8] border border-[#1a1612]/10 text-[#7a6e62] text-[11px] font-bold uppercase tracking-[0.1em] cursor-default">
+                Joined
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex gap-2">
-          <Button
-            onClick={() => navigate(`/forts/${fort.name}`)}
-            variant="outline"
-            className="flex-1 rounded-xl border-2 border-indigo-200 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 font-semibold transition-all"
-          >
-            View Fort
-          </Button>
-          
-          {!fort.isMember && onJoin && (
-            <Button
-              onClick={() => onJoin(fort.name)}
-              className="flex-1 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white hover:shadow-lg hover:scale-105 font-semibold transition-all duration-300"
-            >
-              Join
-            </Button>
-          )}
-          
-          {fort.isMember && (
-            <Badge className="flex-1 flex items-center justify-center bg-green-100 text-green-700 border border-green-200 rounded-xl py-2">
-              ✓ Joined
-            </Badge>
-          )}
-        </div>
       </div>
-    </Card>
+    </div>
   );
 };
 

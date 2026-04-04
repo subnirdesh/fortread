@@ -16,6 +16,7 @@ import PostDetailPage from './pages/PostDetailPage';
 import FortManagePage from './pages/FortManagePage';
 import ModDashboardPage from './pages/ModDashboardPage';
 import DiscoverPage from './pages/DiscoverPage';
+import ProfilePage from './pages/UserProfilePage';
 
 
 import { Toaster } from '@/components/ui/sonner';
@@ -40,6 +41,8 @@ function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/oauth2/redirect" element={<OAuth2Redirect />} />
+        <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+
 
         {/* Books */}
         <Route path="/books/search" element={<BookSearch />} />

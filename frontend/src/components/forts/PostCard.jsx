@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
-import { MessageSquare, Eye, Pin, Lock, ChevronUp, ChevronDown } from 'lucide-react';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { MessageSquare, Eye, Pin, Lock, ChevronUp, ChevronDown, Clock, User } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import fortService from '../../services/fortService';
 import authService from '../../services/authService';
 import ReportButton from './ReportButton';
+
+/* ═══════════════════════════════════════════════════════
+   fortread — PostCard (Refined Archive Aesthetic)
+   Ink navy + warm cream + terracotta
+   Fonts: Lora (Serif) + Inter (Sans)
+════════════════════════════════════════════════════════ */
 
 const PostCard = ({ post: initialPost }) => {
   const navigate = useNavigate();
@@ -15,17 +19,17 @@ const PostCard = ({ post: initialPost }) => {
 
   const formatTimeAgo = (date) => {
     const seconds = Math.floor((new Date() - new Date(date)) / 1000);
-    const intervals = { year: 31536000, month: 2592000, week: 604800, day: 86400, hour: 3600, minute: 60 };
+    const intervals = { y: 31536000, m: 2592000, w: 604800, d: 86400, h: 3600, min: 60 };
     for (const [unit, s] of Object.entries(intervals)) {
       const i = Math.floor(seconds / s);
-      if (i >= 1) return `${i}${unit.charAt(0)} ago`;
+      if (i >= 1) return `${i}${unit}`;
     }
-    return 'just now';
+    return 'now';
   };
 
   const handleVote = async (e, voteType) => {
     e.stopPropagation();
-    if (!authService.isAuthenticated()) { toast.error('Login to vote'); return; }
+    if (!authService.isAuthenticated()) { toast.error('Identity required to vote'); return; }
     if (voting) return;
     setVoting(true);
     try {
@@ -37,7 +41,7 @@ const PostCard = ({ post: initialPost }) => {
         userVote: res.data.userVote,
       }));
     } catch {
-      toast.error('Failed to vote');
+      toast.error('The archive failed to record your vote');
     } finally {
       setVoting(false);
     }
@@ -46,98 +50,110 @@ const PostCard = ({ post: initialPost }) => {
   const score = (post.upvoteCount || 0) - (post.downvoteCount || 0);
 
   return (
-    <Card
-      className="group border border-indigo-100 bg-white/80 backdrop-blur-sm hover:shadow-lg hover:border-indigo-300 transition-all duration-200 cursor-pointer overflow-hidden"
+    <div
+      className="group relative flex bg-white border border-[#1a1612]/10 rounded-sm hover:shadow-[0_8px_24px_rgba(26,22,18,0.06)] hover:border-[#1a1612]/20 transition-all duration-300 cursor-pointer overflow-hidden"
       onClick={() => navigate(`/forts/posts/${post.id}`)}
     >
-      <div className="flex">
-        {/* Vote column */}
+      {/* Subtle Side Accent (Book Spine Effect) */}
+      <div className={`w-1 transition-colors duration-300 ${post.isPinned ? 'bg-[#c0614a]' : 'bg-[#1a1612]/5 group-hover:bg-[#1a1612]/20'}`} />
+
+      {/* Vote column */}
+      <div
+        className="flex flex-col items-center gap-1 px-3 py-6 bg-[#faf8f5]/50 border-r border-[#1a1612]/5 min-w-[56px]"
+        onClick={e => e.stopPropagation()}
+      >
+        <button
+          onClick={(e) => handleVote(e, 'UPVOTE')}
+          disabled={voting}
+          className={`p-1 transition-all ${
+            post.userVote === 'UPVOTE' ? 'text-[#c0614a]' : 'text-[#7a6e62] hover:text-[#c0614a]'
+          }`}
+        >
+          <ChevronUp size={20} strokeWidth={post.userVote === 'UPVOTE' ? 3 : 2} />
+        </button>
+
+        <span className={`text-xs font-bold tabular-nums tracking-tighter ${
+          post.userVote === 'UPVOTE' ? 'text-[#c0614a]' :
+          post.userVote === 'DOWNVOTE' ? 'text-[#1a1612]' : 'text-[#1a1612]'
+        }`}>{score}</span>
+
+        <button
+          onClick={(e) => handleVote(e, 'DOWNVOTE')}
+          disabled={voting}
+          className={`p-1 transition-all ${
+            post.userVote === 'DOWNVOTE' ? 'text-[#1a1612]' : 'text-[#7a6e62] hover:text-[#1a1612]'
+          }`}
+        >
+          <ChevronDown size={20} strokeWidth={post.userVote === 'DOWNVOTE' ? 3 : 2} />
+        </button>
+      </div>
+
+      {/* Content Area */}
+      <div className="flex-1 p-5 md:p-6">
+        
+        {/* Meta Header */}
+        <div className="flex items-center gap-3 mb-3 text-[10px] font-bold uppercase tracking-[0.12em] text-[#7a6e62]">
+          <span
+            className="text-[#c0614a] hover:underline cursor-pointer"
+            onClick={(e) => { e.stopPropagation(); navigate(`/forts/${post.fortName}`); }}
+          >
+            {post.fortDisplayName}
+          </span>
+          <span className="opacity-30">/</span>
+          <span className="flex items-center gap-1">
+            <User size={10} className="opacity-60" />
+            {post.isAnonymous ? 'Anonymous' : post.authorName}
+          </span>
+          <span className="opacity-30">/</span>
+          <span className="flex items-center gap-1 font-medium">
+            <Clock size={10} className="opacity-60" />
+            {formatTimeAgo(post.createdAt)}
+          </span>
+        </div>
+
+        {/* Title */}
+        <h3 className="font-serif text-xl md:text-2xl font-bold text-[#1a1612] group-hover:text-[#c0614a] transition-colors line-clamp-2 mb-3 leading-tight">
+          {post.isPinned && <Pin size={16} className="inline text-[#c0614a] mr-2 mb-1" />}
+          {post.isLocked && <Lock size={16} className="inline text-[#7a6e62] mr-2 mb-1" />}
+          {post.title}
+        </h3>
+
+        {/* Content Snippet */}
+        <p className="text-[14px] leading-relaxed text-[#3d352d] line-clamp-2 mb-5 font-normal">
+          {post.content}
+        </p>
+
+        {/* Footer info */}
         <div
-          className="flex flex-col items-center gap-1 px-3 py-4 bg-gray-50/80 border-r border-indigo-50 min-w-[52px]"
+          className="flex items-center gap-6 pt-4 border-t border-[#1a1612]/5 text-[11px] font-semibold uppercase tracking-widest text-[#7a6e62]"
           onClick={e => e.stopPropagation()}
         >
-          <button
-            onClick={(e) => handleVote(e, 'UPVOTE')}
-            disabled={voting}
-            className={`p-1 rounded-lg transition-all duration-200 hover:scale-110 ${
-              post.userVote === 'UPVOTE' ? 'text-indigo-600 bg-indigo-100' : 'text-gray-400 hover:text-indigo-600 hover:bg-indigo-50'
-            }`}
-          >
-            <ChevronUp className="h-5 w-5" />
-          </button>
-
-          <span className={`text-sm font-bold tabular-nums ${
-            post.userVote === 'UPVOTE' ? 'text-indigo-600' :
-            post.userVote === 'DOWNVOTE' ? 'text-pink-600' : 'text-gray-700'
-          }`}>{score}</span>
-
-          <button
-            onClick={(e) => handleVote(e, 'DOWNVOTE')}
-            disabled={voting}
-            className={`p-1 rounded-lg transition-all duration-200 hover:scale-110 ${
-              post.userVote === 'DOWNVOTE' ? 'text-pink-600 bg-pink-100' : 'text-gray-400 hover:text-pink-600 hover:bg-pink-50'
-            }`}
-          >
-            <ChevronDown className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 p-4">
-          {/* Fort & Author */}
-          <div className="flex items-center gap-2 mb-2 text-sm">
-            <span
-              className="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
-              onClick={(e) => { e.stopPropagation(); navigate(`/forts/${post.fortName}`); }}
-            >
-              {post.fortDisplayName}
-            </span>
-            <span className="text-gray-400">•</span>
-            <span className="text-gray-600">{post.isAnonymous ? post.anonymousName : `u/${post.authorName}`}</span>
-            <span className="text-gray-400">•</span>
-            <span className="text-gray-500">{formatTimeAgo(post.createdAt)}</span>
-          </div>
-
-          {/* Title */}
-          <h3 className="text-lg font-semibold text-gray-900 group-hover:text-indigo-700 transition-colors line-clamp-2 mb-2">
-            {post.isPinned && <Pin className="inline h-4 w-4 text-green-600 mr-1" />}
-            {post.isLocked && <Lock className="inline h-4 w-4 text-gray-500 mr-1" />}
-            {post.title}
-          </h3>
-
-          {/* Content Preview */}
-          <p className="text-sm text-gray-600 line-clamp-2 mb-3">{post.content}</p>
-
-          {/* ── Footer row ── */}
           <div
-            className="flex items-center gap-4 text-sm text-gray-500"
-            onClick={e => e.stopPropagation()}
+            className="flex items-center gap-2 hover:text-[#c0614a] transition-colors"
+            onClick={() => navigate(`/forts/posts/${post.id}`)}
           >
-            <div
-              className="flex items-center gap-1 hover:text-indigo-600 transition-colors cursor-pointer"
-              onClick={() => navigate(`/forts/posts/${post.id}`)}
-            >
-              <MessageSquare className="h-4 w-4" />
-              <span className="font-medium">{post.commentCount || 0} comments</span>
-            </div>
-
-            <div className="flex items-center gap-1">
-              <Eye className="h-4 w-4" />
-              <span className="font-medium">{post.viewCount || 0}</span>
-            </div>
-
-            {post.isEdited && <Badge variant="outline" className="text-xs">edited</Badge>}
-
-            {/* ── Report button — pushed to the right ── */}
-            {authService.isAuthenticated() && (
-              <div className="ml-auto">
-                <ReportButton targetId={post.id} reportType="POST" />
-              </div>
-            )}
+            <MessageSquare size={14} className="opacity-60" />
+            <span>{post.commentCount || 0} Discussions</span>
           </div>
+
+          <div className="flex items-center gap-2">
+            <Eye size={14} className="opacity-60" />
+            <span>{post.viewCount || 0} Readings</span>
+          </div>
+
+          {post.isEdited && (
+            <span className="italic normal-case font-serif opacity-60 text-[10px]">Revised</span>
+          )}
+
+          {/* Report pushed right */}
+          {authService.isAuthenticated() && (
+            <div className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+              <ReportButton targetId={post.id} reportType="POST" />
+            </div>
+          )}
         </div>
       </div>
-    </Card>
+    </div>
   );
 };
 

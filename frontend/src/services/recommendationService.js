@@ -34,6 +34,22 @@ const recommendationService = {
       throw error;
     }
   },
+  /**
+   * POST /api/recommendations/ml
+   * Sends query to Fortread's trained ML model via Spring Boot → Flask
+   *
+   * @param {string} query - natural language query
+   * @param {number} k     - number of books to return (default 8)
+   */
+  mlDiscover: async (query, k = 8) => {
+    try {
+      const response = await apiClient.post('/recommendations/ml', { query, k });
+      return response.data.data; // MlRecommendResponse: { shelfTitle, shelfSubtitle, matchTag, books[] }
+    } catch (error) {
+      console.error('Error fetching ML recommendations:', error);
+      throw error;
+    }
+  },
 };
 
 export default recommendationService;

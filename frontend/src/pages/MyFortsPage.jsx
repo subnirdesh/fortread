@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Castle, TrendingUp, Settings, Shield, Users, FileText, LogOut } from 'lucide-react';
+import { Castle, TrendingUp, Settings, Shield, Users, FileText, LogOut, Plus, ChevronRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import Header from '@/components/layout/Header';
@@ -11,136 +9,121 @@ import Footer from '@/components/layout/Footer';
 import CreateFortDialog from '../components/forts/CreateFortDialog';
 import fortService from '../services/fortService';
 
-// ─── Fort Card with Manage/Mod buttons ───────────────────────────────────────
+/* ═══════════════════════════════════════════════════════
+   fortread — MyFortsPage (Crisp Archive Aesthetic)
+   Ink navy + warm cream + terracotta
+   Fonts: Lora (Serif) + Inter (Sans)
+════════════════════════════════════════════════════════ */
+
 const MyFortCard = ({ fort, onLeave }) => {
   const navigate = useNavigate();
-
   const isCreator = fort.isCreator;
   const isModerator = fort.isModerator;
-  const canManage = isCreator || isModerator;
 
   return (
-    <Card className="group relative border border-indigo-100 bg-white/90 backdrop-blur-sm hover:shadow-xl hover:scale-[1.02] transition-all duration-300 overflow-hidden">
-      <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-      <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/0 to-pink-50/0 group-hover:from-indigo-50/40 group-hover:to-pink-50/20 transition-all duration-300 pointer-events-none" />
+    <div className="group relative flex bg-white border border-[#1a1612]/10 rounded-sm hover:shadow-[0_12px_32px_rgba(26,22,18,0.06)] hover:border-[#1a1612]/20 transition-all duration-300 overflow-hidden">
+      {/* Side Status Bar (The Spine) */}
+      <div className={`w-1.5 shrink-0 ${isCreator ? 'bg-[#c0614a]' : isModerator ? 'bg-[#c49a3c]' : 'bg-[#1a1612]/10'}`} />
 
-      <div className="relative p-5">
+      <div className="p-6 flex-1 flex flex-col">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="flex items-start justify-between gap-4 mb-4">
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(`/forts/${fort.name}`)}>
-            {fort.iconUrl ? (
-              <img src={fort.iconUrl} alt={fort.displayName} className="h-11 w-11 rounded-xl object-cover shadow-sm" />
-            ) : (
-              <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-500/25 group-hover:scale-110 transition-transform duration-300">
-                {fort.displayName.charAt(0).toUpperCase()}
-              </div>
-            )}
+            <div className="h-10 w-10 rounded-sm bg-[#1a1612] flex items-center justify-center text-[#f5f0e8] font-serif font-bold text-lg shadow-sm group-hover:bg-[#c0614a] transition-colors">
+              {fort.displayName.charAt(0).toUpperCase()}
+            </div>
             <div>
-              <h3 className="font-bold text-gray-900 text-base leading-tight group-hover:text-indigo-700 transition-colors">
+              <h3 className="font-serif font-bold text-[#1a1612] text-lg leading-tight group-hover:text-[#c0614a] transition-colors">
                 {fort.displayName}
               </h3>
-              <p className="text-xs text-gray-400 mt-0.5">f/{fort.name}</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#7a6e62] mt-0.5 opacity-60">f/{fort.name}</p>
             </div>
           </div>
 
-          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+          <div className="flex flex-col items-end gap-1.5">
             {isCreator && (
-              <Badge className="text-xs bg-gradient-to-r from-indigo-500 to-purple-600 text-white border-0">
+              <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 bg-[#c0614a] text-white rounded-sm">
                 Creator
-              </Badge>
+              </span>
             )}
             {isModerator && !isCreator && (
-              <Badge variant="outline" className="text-xs border-purple-200 text-purple-700 bg-purple-50">
+              <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 border border-[#c49a3c] text-[#9a7320] rounded-sm">
                 Moderator
-              </Badge>
+              </span>
             )}
           </div>
         </div>
 
         {/* Description */}
-        <p className="text-sm text-gray-600 leading-relaxed mb-4 line-clamp-2">
-          {fort.description}
+        <p className="text-[13px] text-[#7a6e62] leading-relaxed mb-6 line-clamp-2 italic font-serif">
+          "{fort.description}"
         </p>
 
         {/* Stats */}
-        <div className="flex items-center gap-4 mb-4 text-xs text-gray-400">
-          <span className="flex items-center gap-1">
-            <Users className="h-3 w-3" /> {fort.memberCount?.toLocaleString() || 0} members
+        <div className="flex items-center gap-5 mb-6 text-[10px] font-bold uppercase tracking-widest text-[#7a6e62]/60">
+          <span className="flex items-center gap-1.5">
+            <Users className="h-3 w-3" /> {fort.memberCount?.toLocaleString() || 0} Members
           </span>
-          <span className="flex items-center gap-1">
-            <FileText className="h-3 w-3" /> {fort.postCount?.toLocaleString() || 0} posts
+          <span className="flex items-center gap-1.5">
+            <FileText className="h-3 w-3" /> {fort.postCount?.toLocaleString() || 0} Dispatches
           </span>
         </div>
 
-        {/* Buttons */}
-        <div className="flex flex-col gap-2">
-
-          {/* Row 1 — View + Post */}
+        {/* Actions Container */}
+        <div className="mt-auto space-y-2">
           <div className="flex gap-2">
-            <Button
+            <button
               onClick={() => navigate(`/forts/${fort.name}`)}
-              className="flex-1 h-9 text-sm bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white font-semibold shadow-sm hover:shadow-lg hover:scale-105 transition-all duration-300"
+              className="flex-1 h-9 bg-[#1a1612] text-[#f5f0e8] hover:bg-[#c0614a] text-[10px] font-bold uppercase tracking-widest rounded-sm transition-colors"
             >
-              View Fort
-            </Button>
-            <Button
+              Enter Fort
+            </button>
+            <button
               onClick={() => navigate(`/forts/${fort.name}/new-post`)}
-              variant="outline"
-              className="h-9 text-sm border-2 border-indigo-200 text-indigo-600 hover:bg-indigo-50 transition-all px-3"
+              className="px-4 h-9 border border-[#1a1612]/20 text-[#1a1612] hover:bg-[#faf8f5] text-[10px] font-bold uppercase tracking-widest rounded-sm transition-all"
             >
-              + Post
-            </Button>
+              <Plus size={14} />
+            </button>
           </div>
 
-          {/* Row 2 — Manage + Mod (only for creator/moderator) */}
-          {canManage && (
+          {(isCreator || isModerator) && (
             <div className="flex gap-2">
-              <Button
+              <button
                 onClick={() => navigate(`/forts/${fort.name}/manage`)}
-                variant="outline"
-                className="flex-1 h-9 text-sm border-2 border-indigo-200 text-indigo-600 hover:bg-indigo-50 transition-all gap-1.5"
+                className="flex-1 h-8 border border-[#1a1612]/10 text-[#7a6e62] hover:text-[#1a1612] hover:bg-[#faf8f5] text-[9px] font-bold uppercase tracking-widest rounded-sm flex items-center justify-center gap-1.5 transition-all"
               >
-                <Settings className="h-3.5 w-3.5" />
-                Manage
-              </Button>
-              <Button
+                <Settings size={12} /> Manage
+              </button>
+              <button
                 onClick={() => navigate(`/forts/${fort.name}/mod`)}
-                variant="outline"
-                className="flex-1 h-9 text-sm border-2 border-purple-200 text-purple-600 hover:bg-purple-50 transition-all gap-1.5"
+                className="flex-1 h-8 border border-[#1a1612]/10 text-[#7a6e62] hover:text-[#1a1612] hover:bg-[#faf8f5] text-[9px] font-bold uppercase tracking-widest rounded-sm flex items-center justify-center gap-1.5 transition-all"
               >
-                <Shield className="h-3.5 w-3.5" />
-                Mod Dashboard
-              </Button>
+                <Shield size={12} /> Mod Panel
+              </button>
             </div>
           )}
 
-          {/* Row 3 — Leave (only for non-creators) */}
           {!isCreator && (
-            <Button
+            <button
               onClick={() => onLeave(fort.name)}
-              variant="outline"
-              className="w-full h-8 text-xs border border-red-200 text-red-500 hover:bg-red-50 transition-all gap-1.5"
+              className="w-full py-1 text-[9px] font-bold uppercase tracking-widest text-[#7a6e62] hover:text-red-600 transition-colors"
             >
-              <LogOut className="h-3 w-3" />
-              Leave Fort
-            </Button>
+              Leave the Fort
+            </button>
           )}
         </div>
       </div>
-    </Card>
+    </div>
   );
 };
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
 const MyFortsPage = () => {
   const [forts, setForts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
 
-  useEffect(() => {
-    loadMyForts();
-  }, [page]);
+  useEffect(() => { loadMyForts(); }, [page]);
 
   const loadMyForts = async () => {
     setLoading(true);
@@ -149,107 +132,108 @@ const MyFortsPage = () => {
       setForts(response.data.content);
       setTotalPages(response.data.totalPages);
     } catch (error) {
-      console.error('Error loading forts:', error);
-      toast.error('Failed to load your forts');
+      toast.error('Failed to retrieve your joined communities.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleLeaveFort = async (fortName) => {
-    if (!window.confirm('Leave this fort?')) return;
+    if (!window.confirm('Strike your name from the registry of this fort?')) return;
     try {
       await fortService.leaveFort(fortName);
-      toast.success('Left fort successfully');
+      toast.success('Registry updated.');
       loadMyForts();
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to leave fort');
+      toast.error('Action failed.');
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
-      <Header />
-      <main className="flex-1">
+    <div className="flex min-h-screen flex-col bg-[#f5f0e8] font-sans text-[#1a1612]">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap');
+        .catalogue-line {
+          display: flex; align-items: center; gap: 20px;
+          font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: #c0614a;
+          margin-bottom: 32px; opacity: 0.8;
+        }
+        .catalogue-line::before, .catalogue-line::after { content: ''; flex: 1; height: 1px; background: rgba(26,22,18,.1); }
+      `}</style>
+      <Header variant="solid" />
 
-        {/* Hero */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-indigo-50/50 via-purple-50/30 to-pink-50/50 px-4 py-12 sm:px-6 lg:px-8">
-          <div className="pointer-events-none absolute inset-0">
-            <div className="absolute -top-40 right-[-10%] h-[500px] w-[500px] rounded-full bg-gradient-to-br from-indigo-400/10 via-purple-400/10 to-pink-400/10 blur-3xl" />
-          </div>
-          <div className="relative z-10 mx-auto max-w-7xl">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 shadow-lg">
-                <Castle className="h-8 w-8 text-white" />
+      <main className="flex-1 mt-16 py-12 px-6">
+        <div className="max-w-7xl mx-auto">
+          
+          {/* Page Header */}
+          <div className="mb-12">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="h-10 w-10 bg-[#1a1612] flex items-center justify-center rounded-sm">
+                <Castle size={20} className="text-[#f5f0e8]" />
               </div>
-              <div>
-                <h1 className="text-5xl font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
-                  My Forts
-                </h1>
-                <p className="text-xl text-gray-700">Your joined communities</p>
-              </div>
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#7a6e62]">Personal Registry</span>
             </div>
-            <div className="mt-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div>
+                <h1 className="font-serif text-4xl md:text-5xl font-black text-[#1a1612] tracking-tight">
+                  My <em>Forts</em>
+                </h1>
+                <p className="text-lg text-[#7a6e62] mt-2 font-serif italic">Your curated collection of reading circles.</p>
+              </div>
               <CreateFortDialog onFortCreated={loadMyForts} />
             </div>
           </div>
-        </section>
 
-        {/* Content */}
-        <section className="px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl">
-            {loading ? (
-              <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-                {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
+          <div className="catalogue-line">Joined Communities</div>
+
+          {/* Content */}
+          {loading ? (
+            <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+              {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-64 rounded-sm bg-[#ede6d6]" />)}
+            </div>
+          ) : forts.length === 0 ? (
+            <div className="text-center py-24 bg-[#ede6d6]/50 rounded-sm border border-dashed border-[#1a1612]/20">
+              <TrendingUp className="mx-auto h-12 w-12 text-[#c0614a] opacity-40 mb-4" />
+              <h3 className="font-serif text-2xl font-bold text-[#1a1612] mb-2">The registry is empty</h3>
+              <p className="text-[#7a6e62] mb-8 max-w-sm mx-auto font-medium">You haven't joined any reading forts yet. Explore the directory to find your tribe.</p>
+              <div className="flex gap-4 justify-center">
+                <button
+                  onClick={() => window.location.href = '/forts'}
+                  className="px-8 h-12 bg-[#1a1612] text-white text-[11px] font-bold uppercase tracking-widest rounded-sm hover:bg-[#c0614a] transition-colors"
+                >
+                  Explore Directory
+                </button>
               </div>
-            ) : forts.length === 0 ? (
-              <div className="text-center py-20">
-                <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-indigo-100 to-purple-100 mx-auto">
-                  <TrendingUp className="h-12 w-12 text-indigo-600" />
-                </div>
-                <h3 className="mb-3 text-2xl font-bold text-gray-900">You haven't joined any forts yet</h3>
-                <p className="text-gray-600 mb-8 max-w-md mx-auto">
-                  Discover communities of passionate readers and join the conversation!
-                </p>
-                <div className="flex gap-4 justify-center">
-                  <Button
-                    onClick={() => window.location.href = '/forts'}
-                    className="gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:shadow-lg hover:scale-105 font-semibold transition-all duration-300"
-                  >
-                    Explore Forts
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                {forts.map((fort) => (
+                  <MyFortCard key={fort.id} fort={fort} onLeave={handleLeaveFort} />
+                ))}
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between border-t border-[#1a1612]/10 mt-12 pt-8">
+                  <Button variant="outline" onClick={() => setPage(p => Math.max(0, p - 1))}
+                    disabled={page === 0} className="rounded-sm border-[#1a1612]/20 text-[#1a1612] hover:bg-[#ede6d6] text-[10px] font-bold uppercase tracking-widest">
+                    Earlier Pages
                   </Button>
-                  <CreateFortDialog onFortCreated={loadMyForts} />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#7a6e62]">Folio {page + 1} of {totalPages}</span>
+                  <Button variant="outline" onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+                    disabled={page === totalPages - 1} className="rounded-sm border-[#1a1612]/20 text-[#1a1612] hover:bg-[#ede6d6] text-[10px] font-bold uppercase tracking-widest">
+                    Next Folio
+                  </Button>
                 </div>
-              </div>
-            ) : (
-              <>
-                <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-                  {forts.map((fort) => (
-                    <MyFortCard key={fort.id} fort={fort} onLeave={handleLeaveFort} />
-                  ))}
-                </div>
-
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 mt-8">
-                    <Button variant="outline" onClick={() => setPage(p => Math.max(0, p - 1))}
-                      disabled={page === 0} className="rounded-xl border-2 border-indigo-200 text-indigo-600">
-                      Previous
-                    </Button>
-                    <span className="text-sm text-gray-600 px-4">Page {page + 1} of {totalPages}</span>
-                    <Button variant="outline" onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
-                      disabled={page === totalPages - 1} className="rounded-xl border-2 border-indigo-200 text-indigo-600">
-                      Next
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </section>
+              )}
+            </>
+          )}
+        </div>
       </main>
       <Footer />
     </div>
   );
 };
 
-export default MyFortsPage;
+export default MyFortsPage; 

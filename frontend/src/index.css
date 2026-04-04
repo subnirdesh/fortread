@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+
+@layer base {
+  body {
+    @apply font-sans text-[#1a1612] bg-[#f5f0e8];
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif text-[#1a1612];
+  }
+}
+
 @theme {
   --color-border: oklch(0.922 0 0);
   --color-input: oklch(0.922 0 0);
