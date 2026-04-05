@@ -44,6 +44,10 @@ const recommendationService = {
   mlDiscover: async (query, k = 8) => {
     try {
       const response = await apiClient.post('/recommendations/ml', { query, k });
+
+      console.log("RAW GEMINI RESPONSE:", response.data);
+
+      
       return response.data.data; // MlRecommendResponse: { shelfTitle, shelfSubtitle, matchTag, books[] }
     } catch (error) {
       console.error('Error fetching ML recommendations:', error);

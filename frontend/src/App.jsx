@@ -17,6 +17,7 @@ import FortManagePage from './pages/FortManagePage';
 import ModDashboardPage from './pages/ModDashboardPage';
 import DiscoverPage from './pages/DiscoverPage';
 import ProfilePage from './pages/UserProfilePage';
+import AdminRecommendationPage from './pages/AdminRecommendationPage';
 
 
 import { Toaster } from '@/components/ui/sonner';
@@ -66,7 +67,9 @@ function App() {
         <Route path="/my-forts" element={<ProtectedRoute><MyFortsPage /></ProtectedRoute>} />
 
         {/* Admin */}
-        <Route path="/admin/forts" element={<AdminRoute><AdminFortsPage /></AdminRoute>} />
+        <Route path="/admin/forts"           element={<AdminRoute><AdminFortsPage /></AdminRoute>} />
+        <Route path="/admin/recommendations" element={<AdminRoute><AdminRecommendationPage /></AdminRoute>} />
+ 
 
         {/* Fallback */}
         <Route path="*" element={

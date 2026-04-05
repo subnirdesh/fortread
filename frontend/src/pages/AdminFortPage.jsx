@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import fortService from "../services/fortService";
+import AdminLayout from './AdminLayout';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fortTypeColors = {
@@ -575,6 +576,7 @@ export default function AdminFortsPage() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
+    <AdminLayout>
     <div className="flex min-h-screen flex-col bg-white overflow-hidden">
       {rejectTarget && <RejectModal fort={rejectTarget} onConfirm={handleRejectConfirm} onCancel={() => setRejectTarget(null)} />}
       {banTarget    && <BanModal   user={banTarget}   onConfirm={handleBanConfirm}    onCancel={() => setBanTarget(null)} />}
@@ -834,5 +836,6 @@ export default function AdminFortsPage() {
         </section>
       </main>
     </div>
+    </AdminLayout>
   );
 }
