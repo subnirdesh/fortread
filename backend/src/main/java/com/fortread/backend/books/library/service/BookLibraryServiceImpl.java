@@ -22,6 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
@@ -79,6 +80,7 @@ public class BookLibraryServiceImpl implements BookLibraryService {
     }
 
     @Override
+    @Transactional
     public void unSaveBook(String googleBooksId, String userEmail) {
         log.info("Removing book {} for user {}", googleBooksId, userEmail);
 

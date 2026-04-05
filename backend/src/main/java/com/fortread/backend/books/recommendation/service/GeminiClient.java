@@ -22,42 +22,127 @@ public class GeminiClient {
     private final RecommendationConfig config;
     private final ObjectMapper objectMapper;
 
+    // ==============================
+    // SYSTEM PROMPT (JSON MODE)
+    // ==============================
     private static final String SYSTEM_PROMPT = """
-            You are a book recommendation assistant for Fortread, a reading community platform.
-            A user will describe their mood, situation, or what they want from reading.
-            Extract their intent and return ONLY valid JSON with NO markdown fences, NO extra text.
-            The JSON must contain exactly these fields:
-            {
-              "shelfTitle": "short poetic shelf title, max 6 words",
-              "shelfSubtitle": "one sentence explaining why these books fit this mood",
-              "googleBooksQuery": "an optimised Google Books API search query string",
-              "mood": "single lowercase word mood label",
-              "matchTag": "single capitalised word shown as badge on each book card e.g. Hopeful"
-            }
-            """;
+        You are a book recommendation assistant for Fortread.
+        Extract intent and return ONLY valid JSON:
+        {
+          "shelfTitle": "...",
+          "shelfSubtitle": "...",
+          "googleBooksQuery": "...",
+          "mood": "...",
+          "matchTag": "..."
+        }
+        """;
+
+    // ==============================
+    // PUBLIC METHODS
+    // ==============================
 
     public GeminiIntentDto extractIntent(String userPrompt) {
-        log.info("Calling Gemini. Prompt: '{}'", userPrompt);
-
-        String url = buildUrl();
-        HttpEntity<Map<String, Object>> request = buildRequest(userPrompt);
-
         try {
-            ResponseEntity<String> response = restTemplate.exchange(
-                    url, HttpMethod.POST, request, String.class
-            );
-            String rawJson = extractTextFromResponse(response.getBody());
-            log.debug("Gemini raw response: {}", rawJson);
+            String fullPrompt = SYSTEM_PROMPT + "\n\nUser input: \"" + userPrompt + "\"";
 
-            GeminiIntentDto intent = objectMapper.readValue(rawJson, GeminiIntentDto.class);
-            log.info("Intent extracted: shelfTitle='{}', query='{}'",
-                    intent.getShelfTitle(), intent.getGoogleBooksQuery());
-            return intent;
+            HttpEntity<Map<String, Object>> request = buildJsonRequest(fullPrompt);
+            String response = callGeminiApi(request);
+            String cleaned = extractText(response);
+
+            return objectMapper.readValue(cleaned, GeminiIntentDto.class);
 
         } catch (Exception e) {
-            log.error("Gemini API call failed: {}", e.getMessage(), e);
-            throw new RuntimeException("Failed to extract intent from Gemini: " + e.getMessage(), e);
+            log.error("Intent extraction failed: {}", e.getMessage(), e);
+            throw new RuntimeException("Gemini intent extraction failed", e);
         }
+    }
+
+    public String generateExplanation(String userQuery, String bookTitle, String description) {
+        try {
+            String prompt = String.format("""
+                User searched for: "%s"
+                
+                Book: %s
+                Description: %s
+                
+                Give ONE concise sentence explaining why it matches.
+                No quotes. No "This book".
+                """,
+                    userQuery,
+                    bookTitle,
+                    description != null ? description : "No description"
+            );
+
+            HttpEntity<Map<String, Object>> request = buildTextRequest(prompt);
+            String response = callGeminiApi(request);
+
+            return extractText(response);
+
+        } catch (Exception e) {
+            log.warn("Explanation failed for '{}': {}", bookTitle, e.getMessage());
+            return null;
+        }
+    }
+
+    // ==============================
+    // REQUEST BUILDERS
+    // ==============================
+
+    private HttpEntity<Map<String, Object>> buildJsonRequest(String prompt) {
+        RecommendationConfig.Gemini g = config.getGemini();
+
+        Map<String, Object> body = Map.of(
+                "contents", List.of(Map.of(
+                        "parts", List.of(Map.of("text", prompt))
+                )),
+                "generationConfig", Map.of(
+                        "temperature", g.getTemperature(),
+                        "maxOutputTokens", g.getMaxOutputTokens(),
+                        "responseMimeType", "application/json"
+                )
+        );
+
+        return buildHttpEntity(body);
+    }
+
+    private HttpEntity<Map<String, Object>> buildTextRequest(String prompt) {
+        RecommendationConfig.Gemini g = config.getGemini();
+
+        Map<String, Object> body = Map.of(
+                "contents", List.of(Map.of(
+                        "parts", List.of(Map.of("text", prompt))
+                )),
+                "generationConfig", Map.of(
+                        "temperature", g.getTemperature(),
+                        "maxOutputTokens", g.getMaxOutputTokens()
+                )
+        );
+
+        return buildHttpEntity(body);
+    }
+
+    private HttpEntity<Map<String, Object>> buildHttpEntity(Map<String, Object> body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return new HttpEntity<>(body, headers);
+    }
+
+    // ==============================
+    // CORE API CALL
+    // ==============================
+
+    private String callGeminiApi(HttpEntity<Map<String, Object>> request) {
+        String url = buildUrl();
+
+        ResponseEntity<String> response = restTemplate.exchange(
+                url, HttpMethod.POST, request, String.class
+        );
+
+        if (!response.getStatusCode().is2xxSuccessful()) {
+            throw new RuntimeException("Gemini API error: " + response.getStatusCode());
+        }
+
+        return response.getBody();
     }
 
     private String buildUrl() {
@@ -66,35 +151,34 @@ public class GeminiClient {
                 g.getBaseUrl(), g.getModel(), g.getApiKey());
     }
 
-    private HttpEntity<Map<String, Object>> buildRequest(String userPrompt) {
-        RecommendationConfig.Gemini g = config.getGemini();
-        String fullPrompt = SYSTEM_PROMPT + "\n\nUser input: \"" + userPrompt + "\"";
+    // ==============================
+    // RESPONSE PARSING
+    // ==============================
 
-        Map<String, Object> body = Map.of(
-                "contents", List.of(
-                        Map.of("parts", List.of(Map.of("text", fullPrompt)))
-                ),
-                "generationConfig", Map.of(
-                        "temperature", g.getTemperature(),
-                        "maxOutputTokens", g.getMaxOutputTokens(),
-                        "responseMimeType", "application/json"
-                )
-        );
+    private String extractText(String responseBody) {
+        try {
+            JsonNode root = objectMapper.readTree(responseBody);
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return new HttpEntity<>(body, headers);
+            JsonNode candidates = root.path("candidates");
+            if (!candidates.isArray() || candidates.size() == 0) {
+                throw new RuntimeException("No candidates in Gemini response");
+            }
+
+            String text = candidates.get(0)
+                    .path("content")
+                    .path("parts").get(0)
+                    .path("text")
+                    .asText();
+
+            return cleanResponse(text);
+
+        } catch (Exception e) {
+            log.error("Failed to parse Gemini response: {}", e.getMessage());
+            throw new RuntimeException("Invalid Gemini response", e);
+        }
     }
 
-    private String extractTextFromResponse(String responseBody) throws Exception {
-        JsonNode root = objectMapper.readTree(responseBody);
-        String text = root
-                .path("candidates").get(0)
-                .path("content")
-                .path("parts").get(0)
-                .path("text")
-                .asText();
-
+    private String cleanResponse(String text) {
         return text
                 .replaceAll("(?s)```json\\s*", "")
                 .replaceAll("(?s)```\\s*", "")

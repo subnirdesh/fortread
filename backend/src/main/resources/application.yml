@@ -46,8 +46,8 @@ app:
 
   jwt:
     secret: ${JWT_SECRET:your-256-bit-secret-key-change-this-in-production-make-it-very-long}
-    access-token-expiry: 900000      # 15 minutes -> ms
-    refresh-token-expiry: 604800000  # 7 days -> ms
+    access-token-expiry:  604800000     # 7 days
+    refresh-token-expiry: 1004800000
 
   oauth2:
     redirect-uri: http://localhost:5173/oauth2/redirect
@@ -69,9 +69,12 @@ recommendation:
       books-per-shelf: 10
       fetch-multiplier: 3
 
+    ml:
+      api-url:http://localhost:8000/recommend:
+
 nyt:
-  nyt.api-key=${NYT_TIME_API_KEY}
-  nyt.base-url=https://api.nytimes.com/svc/books/v3
-  nyt.trending-list=hardcover-fiction
-  nyt.acclaimed-list=hardcover-nonfiction
+  nyt.api-key:${NYT_TIME_API_KEY}
+  nyt.base-url:https://api.nytimes.com/svc/books/v3
+  nyt.trending-list:hardcover-fiction
+  nyt.acclaimed-list:hardcover-nonfiction
 

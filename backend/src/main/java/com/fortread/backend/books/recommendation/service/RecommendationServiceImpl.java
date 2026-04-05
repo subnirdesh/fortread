@@ -12,10 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Recommendation service with DB-backed caching.
@@ -42,6 +39,8 @@ public class RecommendationServiceImpl implements RecommendationService {
     private final BookCacheService     bookCacheService;
     private final NytClient            nytClient;
     private final NytEnrichmentService nytEnrichmentService;
+    private final PythonRecommendationClient pythonClient;
+    private final RecommendationStatsService statsService;
 
     // ── Shelf definitions ──────────────────────────────────────────────────────
     // NYT_TRENDING and NYT_ACCLAIMED use NytClient as source.
@@ -92,12 +91,19 @@ public class RecommendationServiceImpl implements RecommendationService {
 
     @Override
     public DiscoverResponse discover(String prompt) {
+
+        long startTime = System.currentTimeMillis();
         String promptKey = normalisePrompt(prompt);
         log.info("Discover: promptKey='{}'", promptKey);
 
         // 1. Check DB cache
         Optional<BookShelfDto> cached = bookCacheService.getDiscoverResult(promptKey);
         if (cached.isPresent()) {
+            long elapsed = System.currentTimeMillis() - startTime;
+            statsService.record(RecommendationStatsService.MODEL_GEMINI,
+                    elapsed, true, false,
+                    cached.get().getBooks() != null
+                            ? cached.get().getBooks().size() : 0);
             log.info("Cache HIT — discover '{}'", promptKey);
             return DiscoverResponse.builder()
                     .aiShelf(cached.get())
@@ -105,35 +111,61 @@ public class RecommendationServiceImpl implements RecommendationService {
                     .build();
         }
 
-        // 2. Cache MISS — call Gemini + Google Books
-        log.info("Cache MISS — calling Gemini for '{}'", promptKey);
-        GeminiIntentDto intent = geminiClient.extractIntent(prompt);
-
-        List<BookSearchItemResponse> books = fetchAndFilterFromGoogle(
-                intent.getGoogleBooksQuery(),
-                config.getShelves().getBooksPerShelf()
-        );
-
-        BookShelfDto aiShelf = BookShelfDto.builder()
-                .title(intent.getShelfTitle())
-                .subtitle(intent.getShelfSubtitle())
-                .matchTag(intent.getMatchTag())
-                .shelfType("AI_CURATED")
-                .books(books)
-                .build();
-
-        // 3. Persist to DB
         try {
-            bookCacheService.saveDiscoverResult(promptKey, prompt, aiShelf);
-        } catch (Exception e) {
-            log.warn("Failed to persist discover cache: {}", e.getMessage());
-        }
+            log.info("Cache MISS — calling Gemini for '{}'", promptKey);
 
-        return DiscoverResponse.builder()
-                .aiShelf(aiShelf)
-                .staticShelves(Collections.emptyList())
-                .build();
+            GeminiIntentDto intent = geminiClient.extractIntent(prompt);
+
+            List<BookSearchItemResponse> books = fetchAndFilterFromGoogle(
+                    intent.getGoogleBooksQuery(),
+                    config.getShelves().getBooksPerShelf()
+            );
+
+            BookShelfDto aiShelf = BookShelfDto.builder()
+                    .title(intent.getShelfTitle())
+                    .subtitle(intent.getShelfSubtitle())
+                    .matchTag(intent.getMatchTag())
+                    .shelfType("AI_CURATED")
+                    .books(books)
+                    .build();
+
+            // 3. Persist to DB
+            try {
+                bookCacheService.saveDiscoverResult(promptKey, prompt, aiShelf);
+            } catch (Exception e) {
+                log.warn("Failed to persist discover cache: {}", e.getMessage());
+            }
+
+
+            long elapsed = System.currentTimeMillis() - startTime;
+            statsService.record(
+                    RecommendationStatsService.MODEL_GEMINI,
+                    elapsed,
+                    false, // cache miss
+                    false, // no error
+                    aiShelf.getBooks() != null ? aiShelf.getBooks().size() : 0
+            );
+
+            return DiscoverResponse.builder()
+                    .aiShelf(aiShelf)
+                    .staticShelves(Collections.emptyList())
+                    .build();
+
+        } catch (Exception e) {
+            long elapsed = System.currentTimeMillis() - startTime;
+            statsService.record(
+                    RecommendationStatsService.MODEL_GEMINI,
+                    elapsed,
+                    false, // cache miss
+                    true,  // error occurred
+                    0
+            );
+
+            throw e;
+        }
     }
+
+
 
     @Override
     public DiscoverResponse getStaticShelves() {
@@ -173,6 +205,7 @@ public class RecommendationServiceImpl implements RecommendationService {
             }
         }
 
+
         return DiscoverResponse.builder()
                 .aiShelf(null)
                 .staticShelves(shelves)
@@ -186,13 +219,39 @@ public class RecommendationServiceImpl implements RecommendationService {
      */
     private List<BookSearchItemResponse> fetchShelfBooks(StaticShelfDef def) {
         return switch (def.source()) {
-            case NYT_TRENDING  -> fetchFromNyt(nytClient.fetchTrending(),    def.shelfType());
-            case NYT_ACCLAIMED -> fetchFromNyt(nytClient.fetchAcclaimed(),   def.shelfType());
-            case GOOGLE_BOOKS  -> fetchAndFilterFromGoogle(def.googleBooksQuery(),
-                    config.getShelves().getBooksPerShelf());
+
+            case NYT_TRENDING -> {
+                var res = nytClient.fetchTrending();
+                if (res == null) {
+                    log.error("NYT trending returned null");
+                    yield Collections.emptyList();
+                }
+                yield fetchFromNyt(res, def.shelfType());
+            }
+
+            case NYT_ACCLAIMED -> {
+                var res = nytClient.fetchAcclaimed();
+                if (res == null) {
+                    log.error("NYT acclaimed returned null");
+                    yield Collections.emptyList();
+                }
+                yield fetchFromNyt(res, def.shelfType());
+            }
+
+            case GOOGLE_BOOKS -> {
+                Integer count = config.getShelves() != null
+                        ? config.getShelves().getBooksPerShelf()
+                        : null;
+
+                if (count == null) {
+                    log.error("booksPerShelf config is null");
+                    yield Collections.emptyList();
+                }
+
+                yield fetchAndFilterFromGoogle(def.googleBooksQuery(), count);
+            }
         };
     }
-
     /**
      * Fetches and enriches NYT bestseller books.
      * NYT → enrich with Google Books covers → filter junk → return clean list.
