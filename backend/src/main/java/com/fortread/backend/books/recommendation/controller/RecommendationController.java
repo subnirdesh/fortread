@@ -34,12 +34,4 @@ public class RecommendationController {
         DiscoverResponse response = recommendationService.discover(request.getPrompt());
         return ResponseEntity.ok(ApiResponse.success(response, "Books curated successfully"));
     }
-
-
-    @GetMapping("/shelves")
-    public ResponseEntity<ApiResponse<DiscoverResponse>> getStaticShelves() {
-        log.info("GET /shelves — loading static shelves");
-        DiscoverResponse response = recommendationService.getStaticShelves();
-        return ResponseEntity.ok(ApiResponse.success(response, "Shelves loaded successfully"));
-    }
 }

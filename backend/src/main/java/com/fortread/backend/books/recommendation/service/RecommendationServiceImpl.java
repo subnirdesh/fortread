@@ -1,5 +1,6 @@
 package com.fortread.backend.books.recommendation.service;
 
+import com.fortread.backend.books.browse.client.NytClient;
 import com.fortread.backend.books.recommendation.config.RecommendationConfig;
 import com.fortread.backend.books.recommendation.dto.*;
 import com.fortread.backend.books.search.dto.BookSearchItemResponse;
@@ -37,9 +38,7 @@ public class RecommendationServiceImpl implements RecommendationService {
     private final BookFilterService    bookFilterService;
     private final RecommendationConfig config;
     private final BookCacheService     bookCacheService;
-    private final NytClient            nytClient;
-    private final NytEnrichmentService nytEnrichmentService;
-    private final PythonRecommendationClient pythonClient;
+    private final NytClient nytClient;
     private final RecommendationStatsService statsService;
 
     // ── Shelf definitions ──────────────────────────────────────────────────────
@@ -166,125 +165,6 @@ public class RecommendationServiceImpl implements RecommendationService {
     }
 
 
-
-    @Override
-    public DiscoverResponse getStaticShelves() {
-        log.info("Static shelves requested");
-
-        List<BookShelfDto> shelves = new ArrayList<>();
-
-        for (StaticShelfDef def : STATIC_SHELF_DEFS) {
-
-            // 1. Check DB cache
-            Optional<BookShelfDto> cached = bookCacheService.getShelf(def.shelfType());
-            if (cached.isPresent()) {
-                log.info("Cache HIT — shelf '{}'", def.shelfType());
-                shelves.add(cached.get());
-                continue;
-            }
-
-            // 2. Cache MISS — fetch from correct source
-            log.info("Cache MISS — fetching shelf '{}'", def.shelfType());
-            try {
-                List<BookSearchItemResponse> books = fetchShelfBooks(def);
-
-                BookShelfDto shelf = BookShelfDto.builder()
-                        .title(def.title())
-                        .subtitle(def.subtitle())
-                        .matchTag(null)
-                        .shelfType(def.shelfType())
-                        .books(books)
-                        .build();
-
-                // 3. Persist to DB cache
-                bookCacheService.saveShelf(shelf);
-                shelves.add(shelf);
-
-            } catch (Exception e) {
-                log.error("Failed to load shelf '{}': {}", def.shelfType(), e.getMessage());
-            }
-        }
-
-
-        return DiscoverResponse.builder()
-                .aiShelf(null)
-                .staticShelves(shelves)
-                .build();
-    }
-
-    // ── Private shelf fetching ─────────────────────────────────────────────────
-
-    /**
-     * Routes shelf fetching to the correct source based on ShelfSource enum.
-     */
-    private List<BookSearchItemResponse> fetchShelfBooks(StaticShelfDef def) {
-        return switch (def.source()) {
-
-            case NYT_TRENDING -> {
-                var res = nytClient.fetchTrending();
-                if (res == null) {
-                    log.error("NYT trending returned null");
-                    yield Collections.emptyList();
-                }
-                yield fetchFromNyt(res, def.shelfType());
-            }
-
-            case NYT_ACCLAIMED -> {
-                var res = nytClient.fetchAcclaimed();
-                if (res == null) {
-                    log.error("NYT acclaimed returned null");
-                    yield Collections.emptyList();
-                }
-                yield fetchFromNyt(res, def.shelfType());
-            }
-
-            case GOOGLE_BOOKS -> {
-                Integer count = config.getShelves() != null
-                        ? config.getShelves().getBooksPerShelf()
-                        : null;
-
-                if (count == null) {
-                    log.error("booksPerShelf config is null");
-                    yield Collections.emptyList();
-                }
-
-                yield fetchAndFilterFromGoogle(def.googleBooksQuery(), count);
-            }
-        };
-    }
-    /**
-     * Fetches and enriches NYT bestseller books.
-     * NYT → enrich with Google Books covers → filter junk → return clean list.
-     */
-    private List<BookSearchItemResponse> fetchFromNyt(
-            List<NytBookItem> nytBooks, String shelfType) {
-
-        if (nytBooks.isEmpty()) {
-            log.warn("NYT returned empty list for shelf '{}', falling back to Google Books", shelfType);
-            return fetchAndFilterFromGoogle(nytFallbackQuery(shelfType),
-                    config.getShelves().getBooksPerShelf());
-        }
-
-        // Enrich NYT books with Google Books metadata
-        List<BookSearchItemResponse> enriched = nytEnrichmentService.enrich(
-                nytBooks,
-                config.getShelves().getBooksPerShelf()
-        );
-
-        log.info("NYT shelf '{}': {} books after enrichment", shelfType, enriched.size());
-        return enriched;
-    }
-
-    /**
-     * Fallback Google Books query if NYT API fails or returns nothing.
-     */
-    private String nytFallbackQuery(String shelfType) {
-        return switch (shelfType) {
-            case "TRENDING"  -> "bestseller fiction 2024";
-            case "ACCLAIMED" -> "bestseller nonfiction 2024";
-            default          -> "popular books 2024";
-        };
-    }
 
     /**
      * Standard Google Books fetch + BookFilterService dedup/quality filter.

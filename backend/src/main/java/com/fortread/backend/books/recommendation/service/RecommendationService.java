@@ -4,5 +4,4 @@ import com.fortread.backend.books.recommendation.dto.DiscoverResponse;
 
 public interface RecommendationService {
     DiscoverResponse discover(String prompt);
-    DiscoverResponse getStaticShelves();
 }

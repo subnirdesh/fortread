@@ -1,4 +1,4 @@
-package com.fortread.backend.books.recommendation.config;
+package com.fortread.backend.books.browse.config;
 
 
 import lombok.Data;
