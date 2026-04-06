@@ -34,6 +34,8 @@ public interface UserBookRepository  extends JpaRepository<UserBook,Long> {
     boolean existsByUserIdAndGoogleBooksIds(@Param("userId") Long userId,
                                             @Param("googleBooksIds") List<String> googleBooksIds);
 
+    List<UserBook> findByUser(User user);
+
 
 
 
