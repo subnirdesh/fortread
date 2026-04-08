@@ -88,9 +88,7 @@ public class SecurityBeansConfig {
                                 "/api/auth/**",
                                 "/api/public/**",  // Public landing page endpoints
                                 "/oauth2/**",
-                                "/login/oauth2/**",
-                                "/api/books/search/**",
-                                "/api/recommendations/**"
+                                "/login/oauth2/**"
                         ).permitAll()
                         // login register
 

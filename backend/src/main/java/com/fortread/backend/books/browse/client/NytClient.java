@@ -173,6 +173,7 @@ public class NytClient {
             );
 
             Map<String, Object> gbBody = response.getBody();
+            log.info("Google Books response for ISBN {}: {}", isbn, gbBody);
             if (gbBody == null) return;
 
             @SuppressWarnings("unchecked")

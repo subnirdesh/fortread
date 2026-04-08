@@ -2,11 +2,14 @@ package com.fortread.backend.books.recommendation.controller;
 
 import com.fortread.backend.books.recommendation.dto.MlRecommendRequest;
 import com.fortread.backend.books.recommendation.dto.MlRecommendResponse;
+import com.fortread.backend.books.recommendation.service.DiscoverHistoryService;
 import com.fortread.backend.books.recommendation.service.MlRecommendationService;
 import com.fortread.backend.books.recommendation.service.RecommendationStatsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -33,10 +36,14 @@ import java.util.Map;
 public class MlRecommendationController {
 
     private final MlRecommendationService mlRecommendationService;
+    private final DiscoverHistoryService historyService;
 
 
     @PostMapping
-    public ResponseEntity<?> recommend(@RequestBody(required = false) MlRecommendRequest request) {
+    public ResponseEntity<?> recommend(
+            @RequestBody(required = false) MlRecommendRequest request,
+            @AuthenticationPrincipal UserDetails userDetails)
+    {
         // Guard against preflight OPTIONS requests or empty body
         if (request == null) {
             return ResponseEntity.badRequest().body(errorResponse("Request body is required"));
@@ -59,7 +66,16 @@ public class MlRecommendationController {
             );
             log.info("Service returned, serializing response..."); // add this
             ResponseEntity<?> ok = ResponseEntity.ok(successResponse(result));
-            log.info("Serialization OK");                          // add this
+            log.info("Serialization OK");
+            if (userDetails != null) {
+                historyService.saveChat(
+                        userDetails.getUsername(),              // email
+                        RecommendationStatsService.MODEL_ML,    // "FORTREAD_ML"
+                        request.getQuery().trim(),              // original query
+                        "ml::" + normalisePrompt(request.getQuery()), // promptKey — must match service logic
+                        result.getBooks() != null ? result.getBooks().size() : 0
+                );
+            }
             return ok;
         } catch (Exception e) {
             log.error("FULL ERROR:", e); // change to log full stack
@@ -67,7 +83,11 @@ public class MlRecommendationController {
         }
     }
 
-    // ── Standard ApiResponse wrapper (matches your existing pattern) ─────────
+    // ── Standard ApiResponse wrapper ─────────
+
+    private String normalisePrompt(String prompt) {
+        return prompt.toLowerCase().replaceAll("[^a-z0-9]", "").trim();
+    }
 
     private Map<String, Object> successResponse(Object data) {
         Map<String, Object> response = new java.util.HashMap<>();

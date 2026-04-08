@@ -29,4 +29,7 @@ public class MlBookResult {
 
     @JsonProperty("explanation")
     private String explanation; // null for books ranked 6-10
+
+    @JsonProperty("coverImage")
+    private String coverImage; // enriched from Google Books by Spring Boot — null if not found
 }

@@ -38,7 +38,6 @@ public class RecommendationServiceImpl implements RecommendationService {
     private final BookFilterService    bookFilterService;
     private final RecommendationConfig config;
     private final BookCacheService     bookCacheService;
-    private final NytClient nytClient;
     private final RecommendationStatsService statsService;
 
     // ── Shelf definitions ──────────────────────────────────────────────────────
@@ -54,37 +53,6 @@ public class RecommendationServiceImpl implements RecommendationService {
             ShelfSource source,
             String googleBooksQuery     // only used when source = GOOGLE_BOOKS
     ) {}
-
-    private static final List<StaticShelfDef> STATIC_SHELF_DEFS = List.of(
-            new StaticShelfDef(
-                    "TRENDING",
-                    "Captivating the world right now",
-                    "This week's NYT bestsellers",
-                    ShelfSource.NYT_TRENDING,
-                    null
-            ),
-            new StaticShelfDef(
-                    "ACCLAIMED",
-                    "Critically acclaimed right now",
-                    "NYT bestselling nonfiction — ideas that matter",
-                    ShelfSource.NYT_ACCLAIMED,
-                    null
-            ),
-            new StaticShelfDef(
-                    "QUICK_READS",
-                    "Finish before Monday",
-                    "Under 250 pages — satisfying and complete",
-                    ShelfSource.GOOGLE_BOOKS,
-                    "short novels literary fiction"
-            ),
-            new StaticShelfDef(
-                    "MIND_EXPANDING",
-                    "Expand your mind",
-                    "Non-fiction that genuinely changes how you think",
-                    ShelfSource.GOOGLE_BOOKS,
-                    "popular science philosophy self-improvement"
-            )
-    );
 
     // ── Public API ─────────────────────────────────────────────────────────────
 

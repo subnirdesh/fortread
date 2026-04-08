@@ -28,7 +28,7 @@ import java.util.Optional;
  * TTLs:
  *  - Shelves         : 6  hours
  *  - Book details    : 24 hours
- *  - Discover results: 1  hour
+ *  - Discover results: 24  hour
  *
  * Pattern for every method pair:
  *  getXxx()  → returns Optional.empty() if not found or expired
@@ -41,7 +41,7 @@ public class BookCacheService {
 
     private static final int SHELF_TTL_HOURS    = 6;
     private static final int BOOK_TTL_HOURS     = 24;
-    private static final int DISCOVER_TTL_HOURS = 1;
+    private static final int DISCOVER_TTL_HOURS = 24;
 
     private final CachedShelfRepository shelfRepo;
     private final CachedBookRepository bookRepo;

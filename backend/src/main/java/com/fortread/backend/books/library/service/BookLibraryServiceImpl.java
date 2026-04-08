@@ -25,10 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -364,12 +361,33 @@ public class BookLibraryServiceImpl implements BookLibraryService {
     }
 
     private List<String> parseJsonArray(String json) {
-        if (json == null) return new ArrayList<>();
+        if (json == null || json.isBlank()) return new ArrayList<>();
+
         try {
+            // Try proper JSON first
             return objectMapper.readValue(json, new TypeReference<List<String>>() {});
         } catch (JsonProcessingException e) {
-            log.error("Error parsing JSON array", e);
-            return new ArrayList<>();
+            log.warn("Invalid JSON array, falling back to manual parsing: {}", json);
+
+            // Case 1: looks like [something] but invalid JSON
+            if (json.startsWith("[") && json.endsWith("]")) {
+                String inner = json.substring(1, json.length() - 1);
+                return Arrays.stream(inner.split(","))
+                        .map(String::trim)
+                        .map(s -> s.replaceAll("^\"|\"$", "")) // remove quotes if present
+                        .filter(s -> !s.isEmpty())
+                        .toList();
+            }
+
+            // Case 2: comma-separated string
+            if (json.contains(",")) {
+                return Arrays.stream(json.split(","))
+                        .map(String::trim)
+                        .toList();
+            }
+
+            // Case 3: single value
+            return List.of(json.trim());
         }
     }
 
