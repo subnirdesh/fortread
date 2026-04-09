@@ -62,6 +62,12 @@ const libraryService = {
     const response = await api.get('/library/stats');
     return response.data;
   },
+
+  getAnalytics : async () => {
+  const response = await api.get('/library/analytics');
+  return response.data.data; // ApiResponse wrapper → payload
+},
+ 
 };
 
 export default libraryService;

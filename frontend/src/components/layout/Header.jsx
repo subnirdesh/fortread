@@ -2,22 +2,23 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import authService from '@/services/authService';
 import { cn } from '@/lib/utils';
-import { Castle, BookOpen, ChevronDown, LogOut, User, Compass, Library } from 'lucide-react';
+import { Castle, BookOpen, ChevronDown, LogOut, User, Compass, Library, Home } from 'lucide-react';
 
 /*
   Header — fortread
-  Aesthetic: literary ink/cream/terracotta (matches landing page)
-  Features:
-    - Scroll-aware: starts transparent, gains solid bg on scroll
-    - Active link: terracotta underline rule (not gradient pill)
-    - Authenticated: avatar dropdown with smooth animation
-    - Mobile: hamburger with slide-down drawer
+  Nav links updated:
+    Home     → /home     (new feed page)
+    Library  → /library  (personal book shelf)
+    Discover → /discover
+    Forts    → /forts
+    My Forts → /my-forts
 */
 
 const NAV_LINKS = [
-  { to: '/library',  label: 'Home',     icon: Library  },
-  { to: '/discover', label: 'Discover', icon: Compass  },
-  { to: '/forts',    label: 'Forts',    icon: Castle   },
+  { to: '/home',     label: 'Home',     icon: Home    },
+  { to: '/library',  label: 'Library',  icon: Library },
+  { to: '/discover', label: 'Discover', icon: Compass },
+  { to: '/forts',    label: 'Forts',    icon: Castle  },
   { to: '/my-forts', label: 'My Forts', icon: BookOpen },
 ];
 
@@ -32,14 +33,12 @@ export default function Header({ className, variant = 'solid' }) {
   const [mobileOpen,   setMobileOpen]   = useState(false);
   const dropdownRef = useRef(null);
 
-  // Scroll listener
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target))
@@ -49,11 +48,10 @@ export default function Header({ className, variant = 'solid' }) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // Close mobile drawer on route change
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
 
   const isActive = (path) =>
-    location.pathname === path || location.pathname.startsWith(path);
+    location.pathname === path || location.pathname.startsWith(path + '/');
 
   return (
     <>
@@ -69,7 +67,6 @@ export default function Header({ className, variant = 'solid' }) {
           --border: rgba(26,22,18,.1);
         }
 
-        /* ── Header shell ── */
         .fr-header {
           position: fixed;
           top: 0; left: 0; right: 0;
@@ -88,11 +85,8 @@ export default function Header({ className, variant = 'solid' }) {
           background: rgba(245,240,232,.97);
           border-color: var(--border);
         }
-        .fr-header.top-transparent {
-          background: transparent;
-        }
+        .fr-header.top-transparent { background: transparent; }
 
-        /* ── Inner ── */
         .fr-header-inner {
           max-width: 1280px;
           margin: 0 auto;
@@ -104,7 +98,6 @@ export default function Header({ className, variant = 'solid' }) {
           gap: 24px;
         }
 
-        /* ── Logo ── */
         .fr-logo {
           font-family: 'Playfair Display', serif;
           font-size: 21px;
@@ -116,9 +109,8 @@ export default function Header({ className, variant = 'solid' }) {
           transition: opacity 0.15s;
         }
         .fr-logo:hover { opacity: 0.8; }
-        .fr-logo span { color: var(--terra); }
+        .fr-logo span  { color: var(--terra); }
 
-        /* ── Nav ── */
         .fr-nav {
           display: flex;
           align-items: center;
@@ -137,14 +129,8 @@ export default function Header({ className, variant = 'solid' }) {
           border-radius: 4px;
           transition: color 0.2s, background 0.2s;
         }
-        .fr-nav-link:hover {
-          color: var(--ink);
-          background: rgba(26,22,18,.05);
-        }
-        .fr-nav-link.active {
-          color: var(--ink);
-          font-weight: 500;
-        }
+        .fr-nav-link:hover { color: var(--ink); background: rgba(26,22,18,.05); }
+        .fr-nav-link.active { color: var(--ink); font-weight: 500; }
         .fr-nav-link.active::after {
           content: '';
           position: absolute;
@@ -155,7 +141,6 @@ export default function Header({ className, variant = 'solid' }) {
         }
         .fr-nav-link svg { width: 14px; height: 14px; flex-shrink: 0; }
 
-        /* ── Right section ── */
         .fr-right {
           display: flex;
           align-items: center;
@@ -163,18 +148,14 @@ export default function Header({ className, variant = 'solid' }) {
           flex-shrink: 0;
         }
 
-        /* ── Ghost / CTA buttons ── */
         .fr-btn-ghost {
           display: inline-flex; align-items: center;
           padding: 8px 16px;
           font-family: 'DM Sans', sans-serif;
-          font-size: 14px;
-          font-weight: 400;
+          font-size: 14px; font-weight: 400;
           color: var(--muted);
-          background: none;
-          border: none;
-          border-radius: 4px;
-          cursor: pointer;
+          background: none; border: none;
+          border-radius: 4px; cursor: pointer;
           text-decoration: none;
           transition: color 0.2s, background 0.2s;
           white-space: nowrap;
@@ -185,27 +166,21 @@ export default function Header({ className, variant = 'solid' }) {
           display: inline-flex; align-items: center; gap: 6px;
           padding: 9px 18px;
           font-family: 'DM Sans', sans-serif;
-          font-size: 13px;
-          font-weight: 500;
-          color: #fff;
-          background: var(--ink);
-          border: none;
-          border-radius: 4px;
-          cursor: pointer;
-          text-decoration: none;
+          font-size: 13px; font-weight: 500;
+          color: #fff; background: var(--ink);
+          border: none; border-radius: 4px;
+          cursor: pointer; text-decoration: none;
           letter-spacing: 0.01em;
           transition: background 0.2s, transform 0.15s;
           white-space: nowrap;
         }
         .fr-btn-cta:hover { background: var(--terra); transform: translateY(-1px); }
 
-        /* ── Avatar / dropdown ── */
         .fr-avatar-btn {
           display: flex; align-items: center; gap: 8px;
           background: none; border: none;
           padding: 4px 6px 4px 4px;
-          border-radius: 6px;
-          cursor: pointer;
+          border-radius: 6px; cursor: pointer;
           transition: background 0.2s;
           font-family: 'DM Sans', sans-serif;
         }
@@ -217,32 +192,21 @@ export default function Header({ className, variant = 'solid' }) {
           background: var(--terra);
           display: flex; align-items: center; justify-content: center;
           font-family: 'Playfair Display', serif;
-          font-size: 14px;
-          font-weight: 700;
-          color: #fff;
-          flex-shrink: 0;
+          font-size: 14px; font-weight: 700;
+          color: #fff; flex-shrink: 0;
         }
         .fr-avatar-name {
-          font-size: 14px;
-          font-weight: 500;
+          font-size: 14px; font-weight: 500;
           color: var(--ink);
           max-width: 100px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
+          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
-        .fr-chevron {
-          width: 14px; height: 14px;
-          color: var(--muted);
-          transition: transform 0.2s;
-        }
+        .fr-chevron { width: 14px; height: 14px; color: var(--muted); transition: transform 0.2s; }
         .fr-chevron.open { transform: rotate(180deg); }
 
-        /* ── Dropdown ── */
         .fr-dropdown {
           position: absolute;
-          top: calc(100% + 8px);
-          right: 0;
+          top: calc(100% + 8px); right: 0;
           min-width: 180px;
           background: var(--cream);
           border: 1px solid var(--border);
@@ -256,27 +220,19 @@ export default function Header({ className, variant = 'solid' }) {
           from { opacity: 0; transform: translateY(-6px); }
           to   { opacity: 1; transform: translateY(0); }
         }
-        .fr-dropdown-header {
-          padding: 12px 16px 10px;
-          border-bottom: 1px solid var(--border);
-        }
-        .fr-dropdown-header p { font-size: 13px; font-weight: 500; color: var(--ink); }
+        .fr-dropdown-header { padding: 12px 16px 10px; border-bottom: 1px solid var(--border); }
+        .fr-dropdown-header p    { font-size: 13px; font-weight: 500; color: var(--ink); }
         .fr-dropdown-header span { font-size: 11px; color: var(--muted); }
 
         .fr-dropdown-item {
           display: flex; align-items: center; gap: 10px;
-          width: 100%;
-          padding: 10px 16px;
+          width: 100%; padding: 10px 16px;
           font-family: 'DM Sans', sans-serif;
-          font-size: 13px;
-          font-weight: 400;
-          color: var(--ink-soft, #3d352d);
-          background: none;
-          border: none;
-          text-decoration: none;
-          cursor: pointer;
-          transition: background 0.15s;
-          text-align: left;
+          font-size: 13px; font-weight: 400;
+          color: #3d352d;
+          background: none; border: none;
+          text-decoration: none; cursor: pointer;
+          transition: background 0.15s; text-align: left;
         }
         .fr-dropdown-item:hover { background: var(--cream2); }
         .fr-dropdown-item svg { width: 14px; height: 14px; color: var(--muted); }
@@ -284,23 +240,16 @@ export default function Header({ className, variant = 'solid' }) {
         .fr-dropdown-item.danger svg { color: var(--terra); }
         .fr-dropdown-item.danger:hover { background: rgba(192,97,74,.08); }
 
-        /* ── Mobile hamburger ── */
         .fr-hamburger {
-          display: none;
-          flex-direction: column;
-          gap: 5px;
-          background: none; border: none;
-          padding: 6px;
-          cursor: pointer;
-          border-radius: 4px;
+          display: none; flex-direction: column; gap: 5px;
+          background: none; border: none; padding: 6px;
+          cursor: pointer; border-radius: 4px;
           transition: background 0.15s;
         }
         .fr-hamburger:hover { background: rgba(26,22,18,.06); }
         .fr-hamburger span {
-          display: block;
-          width: 20px; height: 1.5px;
-          background: var(--ink);
-          border-radius: 2px;
+          display: block; width: 20px; height: 1.5px;
+          background: var(--ink); border-radius: 2px;
           transition: transform 0.25s, opacity 0.25s;
           transform-origin: center;
         }
@@ -308,7 +257,6 @@ export default function Header({ className, variant = 'solid' }) {
         .fr-hamburger.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
         .fr-hamburger.open span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); }
 
-        /* ── Mobile drawer ── */
         .fr-mobile-drawer {
           display: none;
           position: fixed;
@@ -327,11 +275,8 @@ export default function Header({ className, variant = 'solid' }) {
         }
         .fr-mobile-link {
           display: flex; align-items: center; gap: 12px;
-          padding: 13px 0;
-          font-size: 16px;
-          font-weight: 400;
-          color: var(--muted);
-          text-decoration: none;
+          padding: 13px 0; font-size: 16px; font-weight: 400;
+          color: var(--muted); text-decoration: none;
           border-bottom: 1px solid var(--border);
           transition: color 0.2s;
         }
@@ -339,11 +284,8 @@ export default function Header({ className, variant = 'solid' }) {
         .fr-mobile-link:hover, .fr-mobile-link.active { color: var(--ink); }
         .fr-mobile-link.active { font-weight: 500; }
         .fr-mobile-link svg { width: 16px; height: 16px; }
-        .fr-mobile-actions {
-          display: flex; gap: 10px; margin-top: 20px;
-        }
+        .fr-mobile-actions { display: flex; gap: 10px; margin-top: 20px; }
 
-        /* ── Responsive ── */
         @media (max-width: 768px) {
           .fr-header-inner { padding: 0 20px; }
           .fr-nav { display: none; }
@@ -356,37 +298,28 @@ export default function Header({ className, variant = 'solid' }) {
         }
       `}</style>
 
-      {/* ── Header ── */}
-      <header
-        className={cn(
-          'fr-header',
-          scrolled ? 'scrolled' : variant === 'solid' ? 'top-solid' : 'top-transparent',
-          className
-        )}
-      >
+      <header className={cn(
+        'fr-header',
+        scrolled ? 'scrolled' : variant === 'solid' ? 'top-solid' : 'top-transparent',
+        className
+      )}>
         <div className="fr-header-inner">
-          {/* Logo */}
-          <Link to="/" className="fr-logo">
+          {/* Logo → /home when auth, / when guest */}
+          <Link to={isAuth ? '/home' : '/'} className="fr-logo">
             fort<span>read</span>
           </Link>
 
-          {/* Desktop nav — only when authenticated */}
           {isAuth && (
             <nav className="fr-nav">
               {NAV_LINKS.map(({ to, label, icon: Icon }) => (
-                <Link
-                  key={to}
-                  to={to}
-                  className={cn('fr-nav-link', isActive(to) && 'active')}
-                >
-                  <Icon />
-                  {label}
+                <Link key={to} to={to}
+                  className={cn('fr-nav-link', isActive(to) && 'active')}>
+                  <Icon />{label}
                 </Link>
               ))}
             </nav>
           )}
 
-          {/* Right */}
           <div className="fr-right">
             {!isAuth ? (
               <>
@@ -395,14 +328,10 @@ export default function Header({ className, variant = 'solid' }) {
               </>
             ) : (
               <div style={{ position: 'relative' }} ref={dropdownRef}>
-                <button
-                  className="fr-avatar-btn"
-                  onClick={() => setDropdownOpen((o) => !o)}
-                  aria-expanded={dropdownOpen}
-                >
-                  <div className="fr-avatar">
-                    {userName.charAt(0).toUpperCase()}
-                  </div>
+                <button className="fr-avatar-btn"
+                  onClick={() => setDropdownOpen(o => !o)}
+                  aria-expanded={dropdownOpen}>
+                  <div className="fr-avatar">{userName.charAt(0).toUpperCase()}</div>
                   <span className="fr-avatar-name">{userName}</span>
                   <ChevronDown className={cn('fr-chevron', dropdownOpen && 'open')} />
                 </button>
@@ -413,20 +342,12 @@ export default function Header({ className, variant = 'solid' }) {
                       <p>{userName}</p>
                       <span>Reader</span>
                     </div>
-                    <Link
-                      to="/profile"
-                      className="fr-dropdown-item"
-                      onClick={() => setDropdownOpen(false)}
-                    >
+                    <Link to="/profile" className="fr-dropdown-item"
+                      onClick={() => setDropdownOpen(false)}>
                       <User /> Profile
                     </Link>
-                    <button
-                      className="fr-dropdown-item danger"
-                      onClick={() => {
-                        authService.logout();
-                        setDropdownOpen(false);
-                      }}
-                    >
+                    <button className="fr-dropdown-item danger"
+                      onClick={() => { authService.logout(); setDropdownOpen(false); }}>
                       <LogOut /> Log out
                     </button>
                   </div>
@@ -434,27 +355,19 @@ export default function Header({ className, variant = 'solid' }) {
               </div>
             )}
 
-            {/* Hamburger */}
-            <button
-              className={cn('fr-hamburger', mobileOpen && 'open')}
-              onClick={() => setMobileOpen((o) => !o)}
-              aria-label="Toggle menu"
-            >
+            <button className={cn('fr-hamburger', mobileOpen && 'open')}
+              onClick={() => setMobileOpen(o => !o)} aria-label="Toggle menu">
               <span /><span /><span />
             </button>
           </div>
         </div>
       </header>
 
-      {/* ── Mobile drawer ── */}
       {isAuth && (
         <div className={cn('fr-mobile-drawer', mobileOpen && 'show')}>
           {NAV_LINKS.map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className={cn('fr-mobile-link', isActive(to) && 'active')}
-            >
+            <Link key={to} to={to}
+              className={cn('fr-mobile-link', isActive(to) && 'active')}>
               <Icon /> {label}
             </Link>
           ))}
@@ -463,10 +376,11 @@ export default function Header({ className, variant = 'solid' }) {
       {!isAuth && mobileOpen && (
         <div className="fr-mobile-drawer show">
           <div className="fr-mobile-actions">
-            <Link to="/login" className="fr-btn-ghost" style={{flex:1, justifyContent:'center', border:'1px solid var(--border)', borderRadius:4}}>
+            <Link to="/login" className="fr-btn-ghost"
+              style={{ flex:1, justifyContent:'center', border:'1px solid var(--border)', borderRadius:4 }}>
               Log in
             </Link>
-            <Link to="/login" className="fr-btn-cta" style={{flex:1, justifyContent:'center'}}>
+            <Link to="/login" className="fr-btn-cta" style={{ flex:1, justifyContent:'center' }}>
               Get started
             </Link>
           </div>

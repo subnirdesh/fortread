@@ -18,6 +18,9 @@ import ModDashboardPage from './pages/ModDashboardPage';
 import DiscoverPage from './pages/DiscoverPage';
 import ProfilePage from './pages/UserProfilePage';
 import AdminRecommendationPage from './pages/AdminRecommendationPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
+import ReadingProgressPage from './pages/ReadingProgressPage';
+import HomePage from './pages/HomePage';
 
 
 import { Toaster } from '@/components/ui/sonner';
@@ -44,6 +47,9 @@ function App() {
         <Route path="/oauth2/redirect" element={<OAuth2Redirect />} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
 
+        {/* Home */}
+        <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+
 
         {/* Books */}
         <Route path="/books/search" element={<BookSearch />} />
@@ -51,7 +57,8 @@ function App() {
         <Route path="/discover" element={<ProtectedRoute> <DiscoverPage /> </ProtectedRoute>} />
 
         {/* Library */}
-        <Route path="/library" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/library" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+      <Route path="/progress" element={<ProtectedRoute><ReadingProgressPage /></ProtectedRoute>} />
 
         {/* IMPORTANT: /forts/posts/:postId MUST come before /forts/:fortName */}
         <Route path="/forts/posts/:postId" element={<PostDetailPage />} />
@@ -69,6 +76,8 @@ function App() {
         {/* Admin */}
         <Route path="/admin/forts"           element={<AdminRoute><AdminFortsPage /></AdminRoute>} />
         <Route path="/admin/recommendations" element={<AdminRoute><AdminRecommendationPage /></AdminRoute>} />
+        <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
+          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
  
 
         {/* Fallback */}

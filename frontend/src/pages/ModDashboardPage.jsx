@@ -2,17 +2,19 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Flag, Shield, Ban, BookOpen, ClipboardList,
-  ChevronLeft, ChevronRight, CheckCircle, XCircle, AlertTriangle,
-  Clock, Users, Sparkles, Loader2
+  ChevronLeft, ChevronRight, CheckCircle, XCircle,
+  AlertTriangle, Users, Loader2, X
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import fortService from '../services/fortService';
+
+/* ═══════════════════════════════════════════════
+   fortread — ModDashboardPage
+   Design language: ink / cream / terracotta
+   Fonts: Playfair Display + DM Sans
+════════════════════════════════════════════════ */
 
 function timeAgo(date) {
   const s = Math.floor((Date.now() - new Date(date)) / 1000);
@@ -30,120 +32,290 @@ const REASON_LABELS = {
   OFF_TOPIC: 'Off topic', OTHER: 'Other',
 };
 
-const STATUS_COLORS = {
-  OPEN: 'bg-amber-100 text-amber-700',
-  UNDER_REVIEW: 'bg-blue-100 text-blue-700',
-  RESOLVED: 'bg-green-100 text-green-700',
-  DISMISSED: 'bg-gray-100 text-gray-600',
+const STATUS_META = {
+  OPEN:         { color: '#b07a20', bg: 'rgba(196,154,60,.12)'  },
+  UNDER_REVIEW: { color: '#2a6a9a', bg: 'rgba(42,106,154,.1)'   },
+  RESOLVED:     { color: '#3a7a4a', bg: 'rgba(58,122,74,.1)'    },
+  DISMISSED:    { color: '#7a6e62', bg: 'rgba(122,110,98,.1)'   },
 };
 
 const ACTION_COLORS = {
-  REMOVE_POST: 'text-red-500', REMOVE_COMMENT: 'text-red-500',
-  LOCK_POST: 'text-amber-600', PIN_POST: 'text-green-600',
-  WARN_USER: 'text-amber-600', STRIKE_USER: 'text-orange-600',
-  BAN_USER_FROM_FORT: 'text-red-600', UNBAN_USER_FROM_FORT: 'text-green-600',
-  DISMISS_REPORT: 'text-gray-500', RESOLVE_REPORT: 'text-green-600',
-  APPOINT_MODERATOR: 'text-purple-600', REMOVE_MODERATOR: 'text-gray-600',
+  REMOVE_POST: '#a04e3b',  REMOVE_COMMENT: '#a04e3b',
+  LOCK_POST: '#b07a20',    PIN_POST: '#3a7a4a',
+  WARN_USER: '#b07a20',    STRIKE_USER: '#b05a20',
+  BAN_USER_FROM_FORT: '#a04e3b', UNBAN_USER_FROM_FORT: '#3a7a4a',
+  DISMISS_REPORT: '#7a6e62', RESOLVE_REPORT: '#3a7a4a',
+  APPOINT_MODERATOR: '#7c5cbf', REMOVE_MODERATOR: '#7a6e62',
 };
 
-// ─── Resolve Modal ────────────────────────────────────────────────────────────
+/* ── Shared helpers ─────────────────────────── */
+const pill = (color, bg, extra = {}) => ({
+  display: 'inline-block', padding: '3px 10px', borderRadius: 20,
+  fontSize: 11, fontWeight: 600, letterSpacing: '0.04em',
+  color, background: bg, border: `1px solid ${color}28`,
+  fontFamily: "'DM Sans', sans-serif",
+  ...extra,
+});
+
+const inputBase = (focused, name) => ({
+  width: '100%', padding: '10px 14px', fontSize: 13,
+  fontFamily: "'DM Sans', sans-serif", color: '#1a1612', background: '#fff',
+  border: `1px solid ${focused === name ? '#c0614a' : 'rgba(26,22,18,.15)'}`,
+  borderRadius: 6, outline: 'none', lineHeight: 1.5,
+  boxShadow: focused === name ? '0 0 0 3px rgba(192,97,74,.1)' : 'none',
+  transition: 'border-color .2s, box-shadow .2s',
+});
+
+/* ── Skeleton ────────────────────────────────── */
+function Skeleton({ h = 80 }) {
+  return (
+    <div style={{ height: h, borderRadius: 8, background: 'rgba(26,22,18,.06)', animation: 'pulse 1.4s ease-in-out infinite' }} />
+  );
+}
+
+/* ── Resolve Modal ───────────────────────────── */
 function ResolveModal({ report, onConfirm, onCancel }) {
-  const [status, setStatus] = useState('RESOLVED');
-  const [note, setNote] = useState('');
+  const [status,     setStatus]     = useState('RESOLVED');
+  const [note,       setNote]       = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [focused,    setFocused]    = useState(null);
 
   async function handleConfirm() {
     setSubmitting(true);
-    try {
-      await onConfirm(report.id, { status, resolutionNote: note });
-    } finally {
-      setSubmitting(false);
-    }
+    try { await onConfirm(report.id, { status, resolutionNote: note }); }
+    finally { setSubmitting(false); }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
-      <Card className="relative w-full max-w-md border border-indigo-100 bg-white shadow-2xl overflow-hidden">
-        <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-        <div className="p-6">
-          <h3 className="font-bold text-gray-900 text-lg mb-1">Resolve Report</h3>
-          <p className="text-sm text-gray-500 mb-4">Report #{report.id} — {REASON_LABELS[report.reason]}</p>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ position: 'absolute', inset: 0, background: 'rgba(26,22,18,.55)', backdropFilter: 'blur(4px)' }} onClick={onCancel} />
+      <div style={{
+        position: 'relative', width: '100%', maxWidth: 460,
+        background: '#f5f0e8', borderRadius: 12, overflow: 'hidden',
+        border: '1px solid rgba(26,22,18,.12)',
+        boxShadow: '0 24px 80px rgba(26,22,18,.2)',
+        fontFamily: "'DM Sans', sans-serif",
+        animation: 'modalIn .2s ease',
+      }}>
+        {/* Header */}
+        <div style={{ background: '#1a1612', padding: '20px 24px 18px', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, fontWeight: 700, color: '#f5f0e8', margin: 0 }}>
+                Resolve report
+              </p>
+              <p style={{ fontSize: 11, color: 'rgba(245,240,232,.4)', margin: '3px 0 0', fontStyle: 'italic' }}>
+                #{report.id} — {REASON_LABELS[report.reason] || report.reason}
+              </p>
+            </div>
+            <button onClick={onCancel} style={{ background: 'rgba(255,255,255,.08)', border: 'none', borderRadius: 5, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'rgba(245,240,232,.5)' }}>
+              <X size={13} />
+            </button>
+          </div>
+        </div>
 
-          <div className="flex gap-2 mb-4">
-            {['RESOLVED', 'DISMISSED'].map(s => (
-              <button key={s} onClick={() => setStatus(s)}
-                className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${
-                  status === s
-                    ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-transparent'
-                    : 'border-indigo-200 text-gray-600 hover:bg-indigo-50'
-                }`}>
-                {s === 'RESOLVED' ? '✓ Resolve' : '✕ Dismiss'}
-              </button>
+        {/* Body */}
+        <div style={{ padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Status picker */}
+          <div style={{ display: 'flex', gap: 8 }}>
+            {[
+              { key: 'RESOLVED',  label: '✓ Resolve', color: '#3a7a4a', bg: 'rgba(58,122,74,.1)'  },
+              { key: 'DISMISSED', label: '✕ Dismiss', color: '#7a6e62', bg: 'rgba(122,110,98,.1)' },
+            ].map(s => (
+              <button key={s.key} onClick={() => setStatus(s.key)} style={{
+                flex: 1, padding: '10px', fontSize: 13, fontWeight: 500,
+                color: status === s.key ? '#f5f0e8' : s.color,
+                background: status === s.key ? '#1a1612' : s.bg,
+                border: `1px solid ${status === s.key ? '#1a1612' : s.color + '40'}`,
+                borderRadius: 6, cursor: 'pointer',
+                fontFamily: "'DM Sans', sans-serif", transition: 'all .15s',
+              }}>{s.label}</button>
             ))}
           </div>
 
-          <textarea value={note} onChange={e => setNote(e.target.value)}
-            placeholder="Resolution note (optional)..."
-            rows={3}
-            className="w-full border border-indigo-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-white resize-none focus:outline-none focus:ring-2 focus:ring-indigo-300 mb-4 placeholder:text-gray-400" />
+          {/* Note */}
+          <div>
+            <label style={{ fontSize: 11, fontWeight: 500, color: '#7a6e62', letterSpacing: '0.06em', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>
+              Resolution note (optional)
+            </label>
+            <textarea value={note} onChange={e => setNote(e.target.value)}
+              placeholder="Add a note about this resolution…" rows={3}
+              onFocus={() => setFocused('note')} onBlur={() => setFocused(null)}
+              style={{ ...inputBase(focused, 'note'), resize: 'none' }}
+            />
+          </div>
 
-          <div className="flex gap-3">
-            <Button variant="outline" onClick={onCancel} className="flex-1 border-2 border-gray-200">Cancel</Button>
-            <Button onClick={handleConfirm} disabled={submitting}
-              className="flex-1 bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-lg hover:scale-105 transition-all duration-300">
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirm'}
-            </Button>
+          {/* Actions */}
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button onClick={onCancel} style={{ flex: 1, padding: '11px', fontSize: 13, color: '#7a6e62', background: '#fff', border: '1px solid rgba(26,22,18,.15)', borderRadius: 6, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif" }}>
+              Cancel
+            </button>
+            <button onClick={handleConfirm} disabled={submitting} style={{
+              flex: 1, padding: '11px', fontSize: 13, fontWeight: 500,
+              color: '#f5f0e8', background: submitting ? '#c0b8b0' : '#1a1612',
+              border: 'none', borderRadius: 6, cursor: submitting ? 'not-allowed' : 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+              fontFamily: "'DM Sans', sans-serif", transition: 'background .2s',
+            }}
+              onMouseEnter={e => { if (!submitting) e.currentTarget.style.background = '#c0614a'; }}
+              onMouseLeave={e => { if (!submitting) e.currentTarget.style.background = '#1a1612'; }}
+            >
+              {submitting ? <Loader2 size={13} style={{ animation: 'spin .8s linear infinite' }} /> : 'Confirm'}
+            </button>
           </div>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
+/* ── Tab bar ─────────────────────────────────── */
+function TabBar({ tabs, active, onChange }) {
+  return (
+    <div style={{ display: 'flex', gap: 6, marginBottom: 24, overflowX: 'auto', paddingBottom: 2 }}>
+      {tabs.map(({ key, label, icon: Icon, badge }) => {
+        const isActive = active === key;
+        return (
+          <button key={key} onClick={() => onChange(key)} style={{
+            display: 'flex', alignItems: 'center', gap: 7,
+            padding: '8px 16px', borderRadius: 5, whiteSpace: 'nowrap',
+            fontSize: 13, fontWeight: isActive ? 500 : 400,
+            color: isActive ? '#f5f0e8' : '#7a6e62',
+            background: isActive ? '#1a1612' : '#fff',
+            border: `1px solid ${isActive ? '#1a1612' : 'rgba(26,22,18,.12)'}`,
+            borderLeft: isActive ? '3px solid #c0614a' : '3px solid transparent',
+            cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+            transition: 'all .15s',
+          }}
+            onMouseEnter={e => { if (!isActive) { e.currentTarget.style.borderColor = 'rgba(26,22,18,.25)'; e.currentTarget.style.color = '#1a1612'; }}}
+            onMouseLeave={e => { if (!isActive) { e.currentTarget.style.borderColor = 'rgba(26,22,18,.12)'; e.currentTarget.style.color = '#7a6e62'; }}}
+          >
+            <Icon size={13} />
+            {label}
+            {badge > 0 && (
+              <span style={{
+                fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 20,
+                background: isActive ? 'rgba(192,97,74,.3)' : 'rgba(192,97,74,.12)',
+                color: isActive ? '#f5f0e8' : '#c0614a',
+              }}>{badge}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ── Status sub-tabs ─────────────────────────── */
+function StatusTabs({ statuses, active, onChange }) {
+  return (
+    <div style={{ display: 'flex', gap: 6, marginBottom: 20, flexWrap: 'wrap' }}>
+      {statuses.map(s => {
+        const m = STATUS_META[s] || STATUS_META.DISMISSED;
+        const isActive = active === s;
+        return (
+          <button key={s} onClick={() => onChange(s)} style={{
+            padding: '5px 14px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+            letterSpacing: '0.05em',
+            color: isActive ? m.color : '#7a6e62',
+            background: isActive ? m.bg : '#fff',
+            border: `1px solid ${isActive ? m.color + '40' : 'rgba(26,22,18,.12)'}`,
+            cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", transition: 'all .15s',
+          }}>
+            {s.replace('_', ' ')}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ── Pagination ──────────────────────────────── */
+function Pagination({ page, totalPages, onPrev, onNext }) {
+  if (totalPages <= 1) return null;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 28, fontFamily: "'DM Sans', sans-serif" }}>
+      <button onClick={onPrev} disabled={page === 0} style={{
+        display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px',
+        fontSize: 13, color: page === 0 ? '#c0b8b0' : '#1a1612',
+        background: '#fff', border: '1px solid rgba(26,22,18,.12)', borderRadius: 5,
+        cursor: page === 0 ? 'not-allowed' : 'pointer', fontFamily: "'DM Sans', sans-serif",
+      }}><ChevronLeft size={13} /> Prev</button>
+      <span style={{ fontSize: 12, color: '#7a6e62' }}>Page {page + 1} of {totalPages}</span>
+      <button onClick={onNext} disabled={page + 1 >= totalPages} style={{
+        display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px',
+        fontSize: 13, color: page + 1 >= totalPages ? '#c0b8b0' : '#1a1612',
+        background: '#fff', border: '1px solid rgba(26,22,18,.12)', borderRadius: 5,
+        cursor: page + 1 >= totalPages ? 'not-allowed' : 'pointer', fontFamily: "'DM Sans', sans-serif",
+      }}>Next <ChevronRight size={13} /></button>
+    </div>
+  );
+}
+
+/* ── Empty state ─────────────────────────────── */
+function Empty({ icon: Icon, heading, sub }) {
+  return (
+    <div style={{ padding: '64px 20px', textAlign: 'center' }}>
+      <div style={{ width: 52, height: 52, borderRadius: 10, background: '#1a1612', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
+        <Icon size={22} color='#c0614a' />
+      </div>
+      <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, fontWeight: 700, color: '#1a1612', margin: '0 0 5px' }}>{heading}</p>
+      {sub && <p style={{ fontSize: 13, color: '#7a6e62', margin: 0, fontWeight: 300 }}>{sub}</p>}
+    </div>
+  );
+}
+
+/* ── Stat card ───────────────────────────────── */
+function StatCard({ label, value, accent }) {
+  return (
+    <div style={{
+      background: '#fff', border: '1px solid rgba(26,22,18,.08)',
+      borderRadius: 8, padding: '14px 20px',
+      borderLeft: `3px solid ${accent || '#c0614a'}`,
+    }}>
+      <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 26, fontWeight: 700, color: '#1a1612', margin: '0 0 3px', letterSpacing: '-0.02em' }}>{value ?? '—'}</p>
+      <p style={{ fontSize: 10, color: '#7a6e62', margin: 0, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 500 }}>{label}</p>
+    </div>
+  );
+}
+
+/* ══════════ MAIN PAGE ══════════ */
 export default function ModDashboardPage() {
   const { fortName } = useParams();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState('reports');
-  const [stats, setStats] = useState(null);
-  const [reports, setReports] = useState([]);
-  const [bans, setBans] = useState([]);
-  const [auditLog, setAuditLog] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [reportStatus, setReportStatus] = useState('OPEN');
+  const [activeTab,     setActiveTab]     = useState('reports');
+  const [stats,         setStats]         = useState(null);
+  const [reports,       setReports]       = useState([]);
+  const [bans,          setBans]          = useState([]);
+  const [auditLog,      setAuditLog]      = useState([]);
+  const [loading,       setLoading]       = useState(true);
+  const [reportStatus,  setReportStatus]  = useState('OPEN');
   const [resolveTarget, setResolveTarget] = useState(null);
-  const [pagination, setPagination] = useState({ page: 0, totalPages: 1 });
+  const [pagination,    setPagination]    = useState({ page: 0, totalPages: 1 });
 
   const loadStats = useCallback(async () => {
-    try {
-      const res = await fortService.getModStats(fortName);
-      setStats(res.data);
-    } catch { /* silent */ }
+    try { const r = await fortService.getModStats(fortName); setStats(r.data); } catch {}
   }, [fortName]);
 
   const loadTabData = useCallback(async (tab, page = 0) => {
     setLoading(true);
     try {
       if (tab === 'reports') {
-        const res = await fortService.getFortReports(fortName, reportStatus, { page, size: 20 });
-        setReports(res.data?.content || []);
-        setPagination({ page: res.data?.number || 0, totalPages: res.data?.totalPages || 1 });
+        const r = await fortService.getFortReports(fortName, reportStatus, { page, size: 20 });
+        setReports(r.data?.content || []);
+        setPagination({ page: r.data?.number || 0, totalPages: r.data?.totalPages || 1 });
       } else if (tab === 'bans') {
-        const res = await fortService.getFortBans(fortName, { page, size: 20 });
-        setBans(res.data?.content || []);
-        setPagination({ page: res.data?.number || 0, totalPages: res.data?.totalPages || 1 });
+        const r = await fortService.getFortBans(fortName, { page, size: 20 });
+        setBans(r.data?.content || []);
+        setPagination({ page: r.data?.number || 0, totalPages: r.data?.totalPages || 1 });
       } else if (tab === 'audit') {
-        const res = await fortService.getAuditLog(fortName, { page, size: 20 });
-        setAuditLog(res.data?.content || []);
-        setPagination({ page: res.data?.number || 0, totalPages: res.data?.totalPages || 1 });
+        const r = await fortService.getAuditLog(fortName, { page, size: 20 });
+        setAuditLog(r.data?.content || []);
+        setPagination({ page: r.data?.number || 0, totalPages: r.data?.totalPages || 1 });
       }
-    } catch (err) {
-      toast.error('Failed to load data');
-    } finally {
-      setLoading(false);
-    }
+    } catch { toast.error('Failed to load data'); }
+    finally { setLoading(false); }
   }, [fortName, reportStatus]);
 
   useEffect(() => { loadStats(); }, [loadStats]);
@@ -156,269 +328,282 @@ export default function ModDashboardPage() {
       setResolveTarget(null);
       loadStats();
       loadTabData('reports', 0);
-    } catch {
-      toast.error('Failed to resolve report');
-    }
+    } catch { toast.error('Failed to resolve report'); }
   }
 
   async function handleUnban(userId) {
-    try {
-      await fortService.unbanUser(fortName, userId);
-      toast.success('User unbanned');
-      loadTabData('bans', 0);
-    } catch {
-      toast.error('Failed to unban');
-    }
+    try { await fortService.unbanUser(fortName, userId); toast.success('User unbanned'); loadTabData('bans', 0); }
+    catch { toast.error('Failed to unban'); }
   }
 
   const TABS = [
-    { key: 'reports', label: 'Reports', icon: Flag, badge: stats?.openReports },
-    { key: 'bans', label: 'Bans', icon: Ban, badge: stats?.activeBans },
-    { key: 'audit', label: 'Audit Log', icon: ClipboardList },
+    { key: 'reports', label: 'Reports',   icon: Flag,          badge: stats?.openReports },
+    { key: 'bans',    label: 'Bans',      icon: Ban,           badge: stats?.activeBans  },
+    { key: 'audit',   label: 'Audit Log', icon: ClipboardList                             },
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-white overflow-hidden">
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap');
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root { --ink:#1a1612;--cream:#f5f0e8;--cream2:#ede6d6;--terra:#c0614a;--muted:#7a6e62;--bdr:rgba(26,22,18,.1); }
+        body { background: var(--cream); font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; color: var(--ink); }
+        @keyframes spin    { to { transform: rotate(360deg); } }
+        @keyframes modalIn { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:scale(1); } }
+        @keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:.5} }
+        @keyframes fadeUp  { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+        .mod-stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+        @media(max-width:900px)  { .mod-stats-grid{grid-template-columns:repeat(2,1fr)} }
+        @media(max-width:540px)  { .mod-stats-grid{grid-template-columns:1fr 1fr} }
+      `}</style>
+
       {resolveTarget && (
-        <ResolveModal report={resolveTarget}
-          onConfirm={handleResolve}
-          onCancel={() => setResolveTarget(null)} />
+        <ResolveModal report={resolveTarget} onConfirm={handleResolve} onCancel={() => setResolveTarget(null)} />
       )}
-      <Header />
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-indigo-50/50 via-purple-50/30 to-pink-50/50 px-4 py-8 sm:px-6 lg:px-8">
-          <div className="pointer-events-none absolute inset-0">
-            <div className="absolute -top-40 right-[-10%] h-[400px] w-[400px] rounded-full bg-gradient-to-br from-indigo-400/10 via-purple-400/10 to-pink-400/10 blur-3xl" />
-          </div>
-          <div className="relative z-10 mx-auto max-w-7xl">
-            <Button onClick={() => navigate(`/forts/${fortName}`)} variant="ghost"
-              className="mb-4 gap-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-semibold rounded-lg">
-              <ArrowLeft className="h-4 w-4" /> Back to Fort
-            </Button>
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-200/50 bg-indigo-50/50 px-4 py-1.5 text-xs font-medium text-indigo-700">
-              <Shield className="h-3 w-3 text-indigo-500" /> Moderator Dashboard
-            </div>
-            <h1 className="text-4xl font-bold tracking-tight text-gray-900 mb-2">
-              <span className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
-                {fortName}
-              </span>
-            </h1>
 
-            {/* Stats */}
-            {stats && (
-              <div className="mt-6 flex items-center gap-6 flex-wrap">
-                {[
-                  { label: 'Open Reports', value: stats.openReports, gradient: 'from-amber-500 to-orange-500' },
-                  { label: 'Urgent', value: stats.urgentReports, gradient: 'from-red-500 to-pink-600' },
-                  { label: 'Active Bans', value: stats.activeBans, gradient: 'from-purple-600 to-indigo-600' },
-                  { label: 'Members', value: stats.totalMembers, gradient: 'from-indigo-600 to-purple-600' },
-                ].map((s, i, arr) => (
-                  <div key={s.label} className="flex items-center gap-6">
-                    <div className="text-center">
-                      <div className={`text-3xl font-bold bg-gradient-to-r ${s.gradient} bg-clip-text text-transparent`}>{s.value}</div>
-                      <div className="text-sm text-gray-600">{s.label}</div>
-                    </div>
-                    {i < arr.length - 1 && <div className="h-12 w-px bg-gradient-to-b from-transparent via-indigo-200 to-transparent" />}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
+      <div style={{ display: 'flex', minHeight: '100vh', flexDirection: 'column', background: '#f5f0e8' }}>
+        <Header />
 
-        {/* Content */}
-        <section className="relative border-t border-indigo-100 bg-gradient-to-b from-white via-indigo-50/20 to-purple-50/20 px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl">
+        <main style={{ flex: 1 }}>
 
-            {/* Tabs */}
-            <div className="flex gap-2 mb-6 overflow-x-auto pb-1">
-              {TABS.map(({ key, label, icon: Icon, badge }) => (
-                <button key={key} onClick={() => { setActiveTab(key); }}
-                  className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-300 ${
-                    activeTab === key
-                      ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-lg shadow-indigo-500/25 scale-105'
-                      : 'bg-white border-2 border-indigo-200 text-gray-600 hover:border-indigo-300'
-                  }`}>
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                  {badge > 0 && (
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
-                      activeTab === key ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'
-                    }`}>{badge}</span>
-                  )}
-                </button>
-              ))}
-            </div>
+          {/* ── Ink hero ── */}
+          <div style={{
+            background: '#1a1612', paddingTop: 88, paddingBottom: 40,
+            padding: '88px 48px 40px', position: 'relative', overflow: 'hidden',
+          }}>
+            {/* grain */}
+            <div style={{ position: 'absolute', inset: 0, opacity: .04, pointerEvents: 'none',
+              backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+            }} />
 
-            {/* Reports Tab */}
-            {activeTab === 'reports' && (
-              <div>
-                <div className="flex gap-2 mb-4">
-                  {['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED'].map(s => (
-                    <button key={s} onClick={() => setReportStatus(s)}
-                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                        reportStatus === s
-                          ? 'bg-indigo-600 text-white shadow-sm'
-                          : 'bg-white border border-indigo-200 text-gray-600 hover:border-indigo-300'
-                      }`}>
-                      {s.replace('_', ' ')}
-                    </button>
-                  ))}
+            <div style={{ maxWidth: 1100, margin: '0 auto', position: 'relative' }}>
+              <button onClick={() => navigate(`/forts/${fortName}`)} style={{
+                display: 'inline-flex', alignItems: 'center', gap: 7, marginBottom: 28,
+                fontSize: 12, color: 'rgba(245,240,232,.5)', background: 'none', border: 'none',
+                cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", padding: 0,
+                letterSpacing: '0.02em', transition: 'color .2s',
+              }}
+                onMouseEnter={e => e.currentTarget.style.color = '#f5f0e8'}
+                onMouseLeave={e => e.currentTarget.style.color = 'rgba(245,240,232,.5)'}
+              ><ArrowLeft size={13} /> Back to fort</button>
+
+              {/* Eyebrow */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <div style={{ width: 26, height: 26, borderRadius: 6, background: '#c0614a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Shield size={13} color="#fff" />
                 </div>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#c0614a' }}>
+                  Moderator dashboard
+                </span>
+              </div>
+
+              <h1 style={{
+                fontFamily: "'Playfair Display', serif",
+                fontSize: 'clamp(28px,4vw,44px)', fontWeight: 900,
+                lineHeight: 1.05, letterSpacing: '-0.02em', color: '#f5f0e8',
+                margin: '0 0 6px',
+              }}>
+                <em style={{ fontStyle: 'italic', fontWeight: 400, color: '#c0614a' }}>f/</em>{fortName}
+              </h1>
+              <p style={{ fontSize: 13, color: 'rgba(245,240,232,.4)', margin: 0, fontWeight: 300, fontStyle: 'italic' }}>
+                Moderate your reading community
+              </p>
+            </div>
+          </div>
+
+          {/* ── Stats ── */}
+          {stats && (
+            <div style={{ background: '#ede6d6', borderBottom: '1px solid rgba(26,22,18,.1)', padding: '20px 48px' }}>
+              <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+                <div className="mod-stats-grid">
+                  <StatCard label="Open Reports"  value={stats.openReports}   accent="#b07a20" />
+                  <StatCard label="Urgent"         value={stats.urgentReports} accent="#a04e3b" />
+                  <StatCard label="Active Bans"    value={stats.activeBans}    accent="#7c5cbf" />
+                  <StatCard label="Members"        value={stats.totalMembers}  accent="#c0614a" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Content ── */}
+          <div style={{ maxWidth: 1100, margin: '0 auto', padding: '36px 48px 80px' }}>
+
+            <TabBar tabs={TABS} active={activeTab} onChange={setActiveTab} />
+
+            {/* ══ REPORTS ══ */}
+            {activeTab === 'reports' && (
+              <>
+                <StatusTabs
+                  statuses={['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED']}
+                  active={reportStatus}
+                  onChange={setReportStatus}
+                />
 
                 {loading ? (
-                  <div className="space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}</div>
-                ) : reports.length === 0 ? (
-                  <div className="text-center py-16">
-                    <CheckCircle className="h-12 w-12 text-indigo-300 mx-auto mb-3" />
-                    <h3 className="text-lg font-bold text-gray-700 mb-1">No {reportStatus.toLowerCase()} reports</h3>
-                    <p className="text-gray-400 text-sm">Your community is behaving well!</p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {[1,2,3].map(i => <Skeleton key={i} h={90} />)}
                   </div>
+                ) : reports.length === 0 ? (
+                  <Empty icon={CheckCircle} heading={`No ${reportStatus.toLowerCase().replace('_',' ')} reports`} sub="Your community is behaving well!" />
                 ) : (
-                  <div className="space-y-3">
-                    {reports.map(report => (
-                      <Card key={report.id} className="border border-indigo-100 bg-white/90 overflow-hidden hover:shadow-md transition-all">
-                        <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-                        <div className="p-4 flex items-start justify-between gap-4">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2 flex-wrap">
-                              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${STATUS_COLORS[report.status]}`}>
-                                {report.status}
-                              </span>
-                              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">
-                                {REASON_LABELS[report.reason]}
-                              </span>
-                              <span className="text-xs text-gray-400">{report.reportType}</span>
-                              {report.priorityScore >= 5 && (
-                                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-600 flex items-center gap-1">
-                                  <AlertTriangle className="h-3 w-3" /> Urgent
-                                </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {reports.map(report => {
+                      const sm = STATUS_META[report.status] || STATUS_META.DISMISSED;
+                      const canReview = report.status === 'OPEN' || report.status === 'UNDER_REVIEW';
+                      return (
+                        <div key={report.id} style={{
+                          background: '#fff', border: '1px solid rgba(26,22,18,.08)',
+                          borderRadius: 8, overflow: 'hidden',
+                        }}>
+                          {/* Terracotta top rule on urgent */}
+                          {report.priorityScore >= 5 && (
+                            <div style={{ height: 2, background: '#a04e3b' }} />
+                          )}
+                          <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              {/* Badges */}
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                <span style={pill(sm.color, sm.bg)}>{report.status.replace('_',' ')}</span>
+                                <span style={pill('#c0614a', 'rgba(192,97,74,.1)')}>{REASON_LABELS[report.reason] || report.reason}</span>
+                                <span style={pill('#7a6e62', 'rgba(122,110,98,.08)')}>{report.reportType}</span>
+                                {report.priorityScore >= 5 && (
+                                  <span style={{ ...pill('#a04e3b', 'rgba(160,78,59,.1)'), display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                    <AlertTriangle size={10} /> Urgent
+                                  </span>
+                                )}
+                              </div>
+                              {/* Meta */}
+                              <p style={{ fontSize: 12, color: '#7a6e62', margin: '0 0 5px' }}>
+                                Reported by{' '}
+                                <span style={{ color: '#c0614a', fontWeight: 500 }}>u/{report.reporterName}</span>
+                                {' · '}{timeAgo(report.createdAt)}
+                                {' · '}Priority:{' '}
+                                <span style={{ fontWeight: 700, color: '#1a1612' }}>{report.priorityScore}</span>
+                              </p>
+                              {report.description && (
+                                <p style={{ fontSize: 12, color: '#7a6e62', fontStyle: 'italic', margin: '0 0 4px', borderLeft: '2px solid rgba(26,22,18,.1)', paddingLeft: 10 }}>
+                                  "{report.description}"
+                                </p>
+                              )}
+                              {report.resolutionNote && (
+                                <p style={{ fontSize: 11, color: '#7a6e62', margin: '4px 0 0' }}>
+                                  <span style={{ fontWeight: 500, color: '#1a1612' }}>Note:</span> {report.resolutionNote}
+                                </p>
                               )}
                             </div>
-                            <p className="text-sm text-gray-700 mb-1">
-                              Reported by <span className="font-medium text-indigo-600">u/{report.reporterName}</span>
-                              {' · '}{timeAgo(report.createdAt)}
-                              {' · '}Priority: <span className="font-bold">{report.priorityScore}</span>
-                            </p>
-                            {report.description && (
-                              <p className="text-sm text-gray-500 italic">"{report.description}"</p>
-                            )}
-                            {report.resolutionNote && (
-                              <p className="text-sm text-gray-500 mt-1">Note: {report.resolutionNote}</p>
+                            {canReview ? (
+                              <button onClick={() => setResolveTarget(report)} style={{
+                                flexShrink: 0, padding: '8px 14px', fontSize: 12, fontWeight: 500,
+                                color: '#f5f0e8', background: '#1a1612', border: 'none', borderRadius: 5,
+                                cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", transition: 'background .2s',
+                              }}
+                                onMouseEnter={e => e.currentTarget.style.background = '#c0614a'}
+                                onMouseLeave={e => e.currentTarget.style.background = '#1a1612'}
+                              >Review</button>
+                            ) : (
+                              <span style={{ flexShrink: 0, fontSize: 11, color: '#7a6e62', fontStyle: 'italic' }}>
+                                by {report.resolvedByName}
+                              </span>
                             )}
                           </div>
-                          {report.status === 'OPEN' || report.status === 'UNDER_REVIEW' ? (
-                            <Button size="sm" onClick={() => setResolveTarget(report)}
-                              className="h-8 text-xs bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-md hover:scale-105 transition-all flex-shrink-0">
-                              Review
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-gray-400 flex-shrink-0">
-                              by {report.resolvedByName}
-                            </span>
-                          )}
                         </div>
-                      </Card>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
-              </div>
+              </>
             )}
 
-            {/* Bans Tab */}
+            {/* ══ BANS ══ */}
             {activeTab === 'bans' && (
-              <div>
-                {loading ? (
-                  <div className="space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-16 w-full rounded-2xl" />)}</div>
-                ) : bans.length === 0 ? (
-                  <div className="text-center py-16">
-                    <Users className="h-12 w-12 text-indigo-300 mx-auto mb-3" />
-                    <h3 className="text-lg font-bold text-gray-700 mb-1">No active bans</h3>
-                    <p className="text-gray-400 text-sm">No users are currently banned from this fort</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {bans.map(ban => (
-                      <Card key={ban.id} className="border border-indigo-100 bg-white/90 overflow-hidden">
-                        <div className="p-4 flex items-center justify-between gap-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-full bg-gradient-to-br from-red-400 to-pink-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
-                              {ban.userName.charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                              <p className="font-semibold text-gray-800 text-sm">u/{ban.userName}</p>
-                              <p className="text-xs text-gray-500">
-                                Banned by {ban.bannedByName} · {timeAgo(ban.createdAt)}
-                                {ban.expiresAt && ` · Expires ${new Date(ban.expiresAt).toLocaleDateString()}`}
-                              </p>
-                              <p className="text-xs text-gray-500 italic mt-0.5">"{ban.reason}"</p>
-                            </div>
-                          </div>
-                          <Button size="sm" variant="outline"
-                            onClick={() => handleUnban(ban.userId)}
-                            className="h-8 text-xs border-green-200 text-green-600 hover:bg-green-50 flex-shrink-0">
-                            Unban
-                          </Button>
+              loading ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{[1,2,3].map(i => <Skeleton key={i} h={72} />)}</div>
+              ) : bans.length === 0 ? (
+                <Empty icon={Users} heading="No active bans" sub="No users are currently banned from this fort" />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {bans.map(ban => (
+                    <div key={ban.id} style={{
+                      background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8,
+                      padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16,
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                        <div style={{
+                          width: 36, height: 36, borderRadius: '50%', background: '#1a1612',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontFamily: "'Playfair Display', serif", fontSize: 14, fontWeight: 700,
+                          color: '#c0614a', flexShrink: 0,
+                        }}>{ban.userName.charAt(0).toUpperCase()}</div>
+                        <div style={{ minWidth: 0 }}>
+                          <p style={{ fontSize: 13, fontWeight: 500, color: '#1a1612', margin: 0 }}>u/{ban.userName}</p>
+                          <p style={{ fontSize: 11, color: '#7a6e62', margin: '2px 0 0' }}>
+                            Banned by {ban.bannedByName} · {timeAgo(ban.createdAt)}
+                            {ban.expiresAt && ` · Expires ${new Date(ban.expiresAt).toLocaleDateString()}`}
+                          </p>
+                          <p style={{ fontSize: 11, color: '#7a6e62', margin: '2px 0 0', fontStyle: 'italic' }}>
+                            "{ban.reason}"
+                          </p>
                         </div>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Audit Log Tab */}
-            {activeTab === 'audit' && (
-              <div>
-                {loading ? (
-                  <div className="space-y-2">{[1,2,3,4].map(i => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}</div>
-                ) : auditLog.length === 0 ? (
-                  <div className="text-center py-16">
-                    <ClipboardList className="h-12 w-12 text-indigo-300 mx-auto mb-3" />
-                    <h3 className="text-lg font-bold text-gray-700">No actions yet</h3>
-                  </div>
-                ) : (
-                  <Card className="border border-indigo-100 bg-white/90 overflow-hidden">
-                    <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-                    <div className="divide-y divide-indigo-50">
-                      {auditLog.map(action => (
-                        <div key={action.id} className="px-4 py-3 flex items-center gap-3 text-sm">
-                          <span className={`font-semibold text-xs ${ACTION_COLORS[action.actionType] || 'text-gray-600'}`}>
-                            {action.actionType.replace(/_/g, ' ')}
-                          </span>
-                          <span className="text-gray-500">by <span className="text-indigo-600 font-medium">u/{action.performedByName}</span></span>
-                          <span className="text-gray-400 text-xs italic flex-1">— {action.reason}</span>
-                          <span className="text-gray-300 text-xs whitespace-nowrap">{timeAgo(action.createdAt)}</span>
-                        </div>
-                      ))}
+                      </div>
+                      <button onClick={() => handleUnban(ban.userId)} style={{
+                        flexShrink: 0, padding: '7px 14px', fontSize: 12, fontWeight: 500,
+                        color: '#3a7a4a', background: '#fff',
+                        border: '1px solid rgba(58,122,74,.3)', borderRadius: 5,
+                        cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", transition: 'all .15s',
+                      }}
+                        onMouseEnter={e => { e.currentTarget.style.background = 'rgba(58,122,74,.06)'; e.currentTarget.style.borderColor = '#3a7a4a'; }}
+                        onMouseLeave={e => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = 'rgba(58,122,74,.3)'; }}
+                      >Unban</button>
                     </div>
-                  </Card>
-                )}
-              </div>
+                  ))}
+                </div>
+              )
             )}
 
-            {/* Pagination */}
-            {!loading && pagination.totalPages > 1 && (
-              <div className="flex items-center justify-center gap-3 mt-8">
-                <Button variant="outline" disabled={pagination.page === 0}
-                  onClick={() => loadTabData(activeTab, pagination.page - 1)}
-                  className="border-2 border-indigo-200 text-indigo-600 hover:bg-indigo-50 disabled:opacity-40 gap-1">
-                  <ChevronLeft className="h-4 w-4" /> Prev
-                </Button>
-                <span className="text-sm text-gray-500">Page {pagination.page + 1} of {pagination.totalPages}</span>
-                <Button variant="outline" disabled={pagination.page + 1 >= pagination.totalPages}
-                  onClick={() => loadTabData(activeTab, pagination.page + 1)}
-                  className="border-2 border-indigo-200 text-indigo-600 hover:bg-indigo-50 disabled:opacity-40 gap-1">
-                  Next <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
+            {/* ══ AUDIT LOG ══ */}
+            {activeTab === 'audit' && (
+              loading ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{[1,2,3,4].map(i => <Skeleton key={i} h={52} />)}</div>
+              ) : auditLog.length === 0 ? (
+                <Empty icon={ClipboardList} heading="No actions yet" sub="Moderation actions will appear here" />
+              ) : (
+                <div style={{ background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8, overflow: 'hidden', borderLeft: '3px solid #c0614a' }}>
+                  {auditLog.map((action, i) => (
+                    <div key={action.id} style={{
+                      padding: '12px 20px', display: 'flex', alignItems: 'center', gap: 12,
+                      borderBottom: i < auditLog.length - 1 ? '1px solid rgba(26,22,18,.06)' : 'none',
+                      fontFamily: "'DM Sans', sans-serif",
+                    }}>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: ACTION_COLORS[action.actionType] || '#7a6e62', flexShrink: 0, letterSpacing: '0.04em' }}>
+                        {action.actionType.replace(/_/g, ' ')}
+                      </span>
+                      <span style={{ fontSize: 12, color: '#7a6e62', flexShrink: 0 }}>
+                        by <span style={{ color: '#c0614a', fontWeight: 500 }}>u/{action.performedByName}</span>
+                      </span>
+                      <span style={{ fontSize: 11, color: '#7a6e62', fontStyle: 'italic', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        — {action.reason}
+                      </span>
+                      <span style={{ fontSize: 11, color: '#c0b8b0', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                        {timeAgo(action.createdAt)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )
             )}
+
+            <Pagination
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              onPrev={() => loadTabData(activeTab, pagination.page - 1)}
+              onNext={() => loadTabData(activeTab, pagination.page + 1)}
+            />
           </div>
-        </section>
-      </main>
-      <Footer />
-    </div>
+        </main>
+
+        <Footer />
+      </div>
+    </>
   );
 }
-

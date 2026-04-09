@@ -5,8 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Search, X, BookOpen, ChevronLeft, ChevronRight,
-  TrendingUp, ExternalLink, Newspaper
+  TrendingUp, ExternalLink, Newspaper, BarChart2
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import LibraryStats from '../components/library/LibraryStats';
 import SavedBookCard from '../components/library/SavedBookCard';
 import BookDetailModal from '../components/library/BookDetailModal';
@@ -20,7 +21,7 @@ import Footer from '@/components/layout/Footer';
 
 function TrendingBookCard({ book, rank, onClick }) {
   const [imgError, setImgError] = useState(false);
-  const cover = book.coverImage || book.thumbnail || null; // coverImage is the correct field
+  const cover = book.coverImage || book.thumbnail || null;
 
   return (
     <div
@@ -28,14 +29,11 @@ function TrendingBookCard({ book, rank, onClick }) {
       className="flex-shrink-0 w-36 group cursor-pointer"
       style={{ cursor: book.googleBooksId ? 'pointer' : 'default' }}
     >
-      {/* Book cover */}
       <div className="relative mb-3">
-        {/* Rank badge */}
         <div className="absolute -top-2 -left-2 z-10 w-7 h-7 rounded-full bg-[#c0614a] flex items-center justify-center shadow-lg">
           <span className="text-white text-[10px] font-black">#{rank}</span>
         </div>
 
-        {/* Cover image */}
         <div className="
           w-36 h-52 rounded overflow-hidden shadow-[4px_6px_20px_rgba(26,22,18,0.25)]
           group-hover:-translate-y-2 group-hover:shadow-[6px_14px_30px_rgba(26,22,18,0.35)]
@@ -58,7 +56,6 @@ function TrendingBookCard({ book, rank, onClick }) {
           )}
         </div>
 
-        {/* NYT badge on hover */}
         <div className="
           absolute bottom-2 right-2 opacity-0 group-hover:opacity-100
           transition-opacity duration-200
@@ -68,7 +65,6 @@ function TrendingBookCard({ book, rank, onClick }) {
         </div>
       </div>
 
-      {/* Book info */}
       <div className="px-0.5">
         <p className="font-['Playfair_Display'] text-xs font-bold text-[#1a1612] line-clamp-2 leading-snug mb-0.5
           group-hover:text-[#c0614a] transition-colors duration-200">
@@ -93,7 +89,6 @@ function TrendingShelf({ onOpenBook }) {
       try {
         setLoading(true);
         const data = await browseService.getShelves();
-        // Find NYT_BESTSELLERS shelf — BrowseResponse has { shelves: [...] }
         const nytShelf = (data?.shelves || [])
           .find(s => s.shelfType === 'NYT_BESTSELLERS');
         setBooks(nytShelf?.books || []);
@@ -113,11 +108,10 @@ function TrendingShelf({ onOpenBook }) {
     el.scrollBy({ left: dir === 'left' ? -320 : 320, behavior: 'smooth' });
   };
 
-  if (error) return null; // fail silently — don't break the page
+  if (error) return null;
 
   return (
     <section className="mb-14">
-      {/* Section header */}
       <div className="flex items-end justify-between mb-6">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
@@ -133,7 +127,6 @@ function TrendingShelf({ onOpenBook }) {
           </h2>
         </div>
 
-        {/* Scroll controls */}
         {!loading && books.length > 0 && (
           <div className="flex items-center gap-2">
             <button
@@ -156,10 +149,7 @@ function TrendingShelf({ onOpenBook }) {
         )}
       </div>
 
-      {/* Dark display strip — bookshop window feel */}
       <div className="relative -mx-6 px-6 py-8 bg-[#1a1612] rounded-xl overflow-hidden">
-
-        {/* Subtle texture overlay */}
         <div className="absolute inset-0 opacity-[0.03]"
           style={{
             backgroundImage: `repeating-linear-gradient(
@@ -170,7 +160,6 @@ function TrendingShelf({ onOpenBook }) {
           }}
         />
 
-        {/* Loading state */}
         {loading && (
           <div className="flex gap-5 overflow-hidden">
             {[...Array(7)].map((_, i) => (
@@ -183,7 +172,6 @@ function TrendingShelf({ onOpenBook }) {
           </div>
         )}
 
-        {/* Books scroll row */}
         {!loading && books.length > 0 && (
           <div
             ref={scrollRef}
@@ -202,19 +190,16 @@ function TrendingShelf({ onOpenBook }) {
           </div>
         )}
 
-        {/* Empty state */}
         {!loading && books.length === 0 && (
           <div className="text-center py-8">
             <p className="text-[#7a6e62] text-sm">Bestsellers loading soon...</p>
           </div>
         )}
 
-        {/* Fade edges for scroll hint */}
         <div className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-[#1a1612] to-transparent pointer-events-none" />
         <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-[#1a1612] to-transparent pointer-events-none" />
       </div>
 
-      {/* NYT attribution */}
       <p className="text-[10px] text-[#7a6e62] mt-3 text-right tracking-wide">
         Source: The New York Times Books API
       </p>
@@ -225,6 +210,8 @@ function TrendingShelf({ onOpenBook }) {
 // ─── Main LibraryPage ─────────────────────────────────────────────────────────
 
 const LibraryPage = () => {
+  const navigate = useNavigate();
+
   const [books,   setBooks]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter,  setFilter]  = useState('ALL');
@@ -292,16 +279,34 @@ const LibraryPage = () => {
 
         {/* ── Page header + search ── */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6 border-b border-[rgba(26,22,18,0.1)] pb-8">
+
+          {/* Left: title + progress button */}
           <div>
             <span className="inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.12em] uppercase text-[#c0614a] mb-3">
               <span className="w-6 h-[1px] bg-[#c0614a]" />
               Your Reading Companion
             </span>
-            <h1 className="font-['Playfair_Display'] text-5xl font-black text-[#1a1612] tracking-tight">
+            <h1 className="font-['Playfair_Display'] text-5xl font-black text-[#1a1612] tracking-tight mb-4">
               My <em>Library</em>
             </h1>
+
+            {/* Reading Progress button — sits naturally under the title */}
+            <button
+              onClick={() => navigate('/progress')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold tracking-wide uppercase transition-all duration-200 hover:scale-105 hover:shadow-md"
+              style={{
+                background: 'rgba(192,97,74,0.10)',
+                color: '#c0614a',
+                border: '1.5px solid rgba(192,97,74,0.25)',
+                letterSpacing: '0.06em',
+              }}
+            >
+              <BarChart2 className="w-3.5 h-3.5" />
+              Reading Progress
+            </button>
           </div>
 
+          {/* Right: search bar */}
           <form onSubmit={handleSearch} className="relative w-full md:w-[400px]">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7a6e62]" />
             <Input
@@ -380,15 +385,12 @@ const LibraryPage = () => {
           /* ── Normal library view ── */
           <div className="animate-in fade-in duration-500">
 
-            {/* Stats */}
             <div className="mb-10">
               <LibraryStats />
             </div>
 
-            {/* ── NYT Trending shelf ── */}
             <TrendingShelf onOpenBook={openBookDetail} />
 
-            {/* ── Divider ── */}
             <div className="flex items-center gap-4 mb-8">
               <div className="flex-1 h-px bg-[rgba(26,22,18,0.1)]" />
               <span className="text-[10px] font-bold tracking-[0.14em] uppercase text-[#7a6e62]">
@@ -397,7 +399,6 @@ const LibraryPage = () => {
               <div className="flex-1 h-px bg-[rgba(26,22,18,0.1)]" />
             </div>
 
-            {/* ── Filter tabs ── */}
             <Tabs value={filter} onValueChange={setFilter} className="mb-8">
               <TabsList className="bg-[#ede6d6] border border-[rgba(26,22,18,0.1)] p-1 rounded h-auto">
                 {['ALL', 'WANT_TO_READ', 'READING', 'COMPLETED', 'ON_HOLD'].map(s => (
@@ -412,7 +413,6 @@ const LibraryPage = () => {
               </TabsList>
             </Tabs>
 
-            {/* ── Books grid ── */}
             {loading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(6)].map((_, i) => (
@@ -449,7 +449,6 @@ const LibraryPage = () => {
           </div>
         )}
 
-        {/* Global detail modal */}
         <BookDetailModal
           googleBooksId={selectedBookId}
           isOpen={isModalOpen}

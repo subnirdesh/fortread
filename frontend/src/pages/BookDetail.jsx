@@ -1,692 +1,631 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { 
-  ArrowLeft, 
-  BookmarkPlus, 
-  BookmarkCheck,
-  Star, 
-  Calendar, 
-  BookOpen, 
-  Globe, 
-  Users,
-  Loader2,
-  Edit3,
-  Trash2
+import {
+  ArrowLeft, BookmarkPlus, BookmarkCheck, Star,
+  Calendar, BookOpen, Globe, Users, Loader2, Edit3, Trash2, X
 } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import bookService from '../services/bookSearchService';
 import libraryService from '../services/libraryService';
 
+
+
 const READING_STATUSES = [
-  { value: 'WANT_TO_READ', label: 'Want to Read', variant: 'secondary' },
-  { value: 'READING', label: 'Currently Reading', variant: 'default' },
-  { value: 'COMPLETED', label: 'Completed', variant: 'success' },
-  { value: 'ON_HOLD', label: 'On Hold', variant: 'warning' },
-  { value: 'DNF', label: 'Did Not Finish', variant: 'destructive' },
+  { value: 'WANT_TO_READ', label: 'Want to Read',       color: '#7a6e62', bg: 'rgba(122,110,98,.1)'  },
+  { value: 'READING',      label: 'Currently Reading',  color: '#c0614a', bg: 'rgba(192,97,74,.1)'   },
+  { value: 'COMPLETED',    label: 'Completed',           color: '#3a7a4a', bg: 'rgba(58,122,74,.1)'   },
+  { value: 'ON_HOLD',      label: 'On Hold',             color: '#b07a20', bg: 'rgba(196,154,60,.12)' },
+  { value: 'DNF',          label: 'Did Not Finish',      color: '#a04e3b', bg: 'rgba(160,78,59,.1)'   },
 ];
 
-/**
- * Book Detail Page with Library Integration
- */
+function formatAuthors(authors) {
+  if (!authors || authors.length === 0) return 'Unknown Author';
+  if (authors.length === 1) return authors[0];
+  if (authors.length === 2) return authors.join(' and ');
+  return `${authors.slice(0, -1).join(', ')}, and ${authors[authors.length - 1]}`;
+}
+
+const inputStyle = (focused, name) => ({
+  width: '100%', padding: '10px 14px', fontSize: 14,
+  fontFamily: "'DM Sans', sans-serif", color: '#1a1612',
+  background: '#fff',
+  border: `1px solid ${focused === name ? '#c0614a' : 'rgba(26,22,18,.15)'}`,
+  borderRadius: 6, outline: 'none',
+  boxShadow: focused === name ? '0 0 0 3px rgba(192,97,74,.1)' : 'none',
+  transition: 'border-color .2s, box-shadow .2s', lineHeight: 1.5,
+});
+
+const labelStyle = {
+  display: 'block', fontSize: 12, fontWeight: 500,
+  color: '#1a1612', letterSpacing: '0.02em', marginBottom: 6,
+  fontFamily: "'DM Sans', sans-serif",
+};
+
+/* ─── Edit Dialog ─────────────────────────────── */
+function EditDialog({ open, onClose, book, formData, onChange, onSubmit, saving }) {
+  const [focused, setFocused] = useState(null);
+  if (!open) return null;
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ position: 'absolute', inset: 0, background: 'rgba(26,22,18,.55)', backdropFilter: 'blur(4px)' }} onClick={onClose} />
+      <div style={{
+        position: 'relative', width: '100%', maxWidth: 480,
+        background: '#f5f0e8', borderRadius: 12, overflow: 'hidden',
+        border: '1px solid rgba(26,22,18,.12)',
+        boxShadow: '0 24px 80px rgba(26,22,18,.2)',
+        fontFamily: "'DM Sans', sans-serif",
+        animation: 'modalIn .2s ease',
+        maxHeight: '90vh', overflowY: 'auto',
+      }}>
+        {/* Header */}
+        <div style={{ background: '#1a1612', padding: '20px 24px 18px', borderBottom: '1px solid rgba(255,255,255,.07)', position: 'sticky', top: 0, zIndex: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, fontWeight: 700, color: '#f5f0e8', margin: 0 }}>Update book details</p>
+              <p style={{ fontSize: 11, color: 'rgba(245,240,232,.45)', margin: '2px 0 0', fontStyle: 'italic' }}>Track your reading progress</p>
+            </div>
+            <button onClick={onClose} style={{ background: 'rgba(255,255,255,.08)', border: 'none', borderRadius: 5, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'rgba(245,240,232,.6)' }}>
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={onSubmit} style={{ padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {/* Status */}
+          <div>
+            <label style={labelStyle}>Reading status</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {READING_STATUSES.map(s => (
+                <button key={s.value} type="button" onClick={() => onChange({ ...formData, readingStatus: s.value })} style={{
+                  display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
+                  background: formData.readingStatus === s.value ? s.bg : '#fff',
+                  border: `1px solid ${formData.readingStatus === s.value ? s.color : 'rgba(26,22,18,.12)'}`,
+                  borderLeft: `3px solid ${formData.readingStatus === s.value ? s.color : 'transparent'}`,
+                  borderRadius: 6, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+                  fontSize: 13, color: formData.readingStatus === s.value ? s.color : '#3d352d',
+                  fontWeight: formData.readingStatus === s.value ? 500 : 400,
+                  transition: 'all .15s', textAlign: 'left',
+                }}>{s.label}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Current page */}
+          <div>
+            <label style={labelStyle} htmlFor="bd-page">
+              Current page {book.pageCount ? `(of ${book.pageCount})` : ''}
+            </label>
+            <input
+              id="bd-page" type="number" min="0" max={book.pageCount || undefined}
+              value={formData.currentPage}
+              onChange={e => onChange({ ...formData, currentPage: e.target.value })}
+              placeholder="Enter current page"
+              onFocus={() => setFocused('page')} onBlur={() => setFocused(null)}
+              style={inputStyle(focused, 'page')}
+            />
+          </div>
+
+          {/* Rating */}
+          <div>
+            <label style={labelStyle}>Your rating</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {[1, 2, 3, 4, 5].map(n => (
+                <button key={n} type="button"
+                  onClick={() => onChange({ ...formData, rating: formData.rating === String(n) ? '' : String(n) })}
+                  style={{
+                    width: 40, height: 40, borderRadius: 6, border: `1px solid ${Number(formData.rating) >= n ? '#c49a3c' : 'rgba(26,22,18,.12)'}`,
+                    background: Number(formData.rating) >= n ? 'rgba(196,154,60,.1)' : '#fff',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    cursor: 'pointer', transition: 'all .15s',
+                  }}>
+                  <Star size={16} color={Number(formData.rating) >= n ? '#c49a3c' : '#c0b8b0'}
+                    fill={Number(formData.rating) >= n ? '#c49a3c' : 'none'} />
+                </button>
+              ))}
+              {formData.rating && (
+                <button type="button" onClick={() => onChange({ ...formData, rating: '' })} style={{
+                  fontSize: 11, color: '#7a6e62', background: 'none', border: 'none',
+                  cursor: 'pointer', padding: '0 4px', fontFamily: "'DM Sans', sans-serif",
+                }}>clear</button>
+              )}
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <label style={{ ...labelStyle, marginBottom: 0 }} htmlFor="bd-notes">Notes</label>
+              <span style={{ fontSize: 11, color: formData.notes.length > 1800 ? '#c0614a' : '#7a6e62', fontFamily: "'DM Sans', sans-serif" }}>
+                {formData.notes.length}/2000
+              </span>
+            </div>
+            <textarea
+              id="bd-notes" rows={4} maxLength={2000}
+              value={formData.notes}
+              onChange={e => onChange({ ...formData, notes: e.target.value })}
+              placeholder="Your thoughts about this book…"
+              onFocus={() => setFocused('notes')} onBlur={() => setFocused(null)}
+              style={{ ...inputStyle(focused, 'notes'), resize: 'vertical', minHeight: 96 }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
+            <button type="button" onClick={onClose} style={{
+              flex: 1, padding: '11px', fontSize: 13, color: '#7a6e62',
+              background: '#fff', border: '1px solid rgba(26,22,18,.15)', borderRadius: 6,
+              cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+            }}>Cancel</button>
+            <button type="submit" disabled={saving} style={{
+              flex: 1, padding: '11px', fontSize: 13, fontWeight: 500,
+              color: '#f5f0e8', background: saving ? '#c0b8b0' : '#1a1612',
+              border: 'none', borderRadius: 6, cursor: saving ? 'not-allowed' : 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+              fontFamily: "'DM Sans', sans-serif", transition: 'background .2s',
+            }}>
+              {saving ? <><Loader2 size={13} style={{ animation: 'spin .8s linear infinite' }} /> Saving…</> : 'Save changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Stars ──────────────────────────────────── */
+function Stars({ rating, size = 16, color = '#c49a3c' }) {
+  return (
+    <div style={{ display: 'flex', gap: 3 }}>
+      {[...Array(5)].map((_, i) => (
+        <Star key={i} size={size}
+          color={i < Math.floor(rating) ? color : '#e0d6c2'}
+          fill={i < Math.floor(rating) ? color : 'none'} />
+      ))}
+    </div>
+  );
+}
+
+/* ─── Progress bar ───────────────────────────── */
+function ProgressBar({ value }) {
+  return (
+    <div style={{ height: 4, borderRadius: 2, background: 'rgba(26,22,18,.1)', overflow: 'hidden', marginTop: 6 }}>
+      <div style={{ height: '100%', width: `${value}%`, background: '#c0614a', borderRadius: 2, transition: 'width .4s ease' }} />
+    </div>
+  );
+}
+
+/* ─── Status pill ────────────────────────────── */
+function StatusPill({ status }) {
+  const s = READING_STATUSES.find(r => r.value === status);
+  if (!s) return null;
+  return (
+    <span style={{
+      display: 'inline-block', padding: '4px 12px', borderRadius: 20, fontSize: 11,
+      fontWeight: 600, letterSpacing: '0.04em', fontFamily: "'DM Sans', sans-serif",
+      color: s.color, background: s.bg, border: `1px solid ${s.color}30`,
+    }}>{s.label}</span>
+  );
+}
+
+/* ─── Meta row ───────────────────────────────── */
+function MetaRow({ icon: Icon, label, value, accent }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+      <div style={{
+        width: 32, height: 32, borderRadius: 6, background: 'rgba(26,22,18,.06)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      }}>
+        <Icon size={14} color={accent || '#c0614a'} />
+      </div>
+      <div>
+        <p style={{ fontSize: 10, color: '#7a6e62', margin: '0 0 2px', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 500 }}>{label}</p>
+        <p style={{ fontSize: 13, color: '#1a1612', margin: 0, fontWeight: 400 }}>{value}</p>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════ MAIN PAGE ══════════ */
 const BookDetail = () => {
   const { googleBooksId } = useParams();
   const navigate = useNavigate();
-  
-  // Book data
-  const [book, setBook] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  
-  // Library state
-  const [isSaved, setIsSaved] = useState(false);
-  const [savedBookData, setSavedBookData] = useState(null);
-  const [savingBook, setSavingBook] = useState(false);
+
+  const [book,           setBook]           = useState(null);
+  const [loading,        setLoading]        = useState(true);
+  const [error,          setError]          = useState(null);
+  const [isSaved,        setIsSaved]        = useState(false);
+  const [savedBookData,  setSavedBookData]  = useState(null);
+  const [savingBook,     setSavingBook]     = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
-  
-  // Edit dialog state
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [editFormData, setEditFormData] = useState({
-    readingStatus: 'WANT_TO_READ',
-    notes: '',
-    currentPage: '',
-    rating: '',
-  });
+  const [editOpen,       setEditOpen]       = useState(false);
+  const [editFormData,   setEditFormData]   = useState({ readingStatus: 'WANT_TO_READ', notes: '', currentPage: '', rating: '' });
 
-  useEffect(() => {
-    fetchBookDetails();
-  }, [googleBooksId]);
+  useEffect(() => { fetchBookDetails(); }, [googleBooksId]);
+  useEffect(() => { if (book) checkIfSaved(); }, [book]);
 
-  useEffect(() => {
-    if (book) {
-      checkIfSaved();
-    }
-  }, [book]);
+  async function fetchBookDetails() {
+    setLoading(true); setError(null);
+    try { setBook(await bookService.getBookDetails(googleBooksId)); }
+    catch { setError('Failed to load book details'); }
+    finally { setLoading(false); }
+  }
 
-  const fetchBookDetails = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const bookData = await bookService.getBookDetails(googleBooksId);
-      setBook(bookData);
-    } catch (err) {
-      console.error('Error loading book:', err);
-      setError('Failed to load book details');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const checkIfSaved = async () => {
-    // Don't check if user is not logged in
+  async function checkIfSaved() {
     const token = localStorage.getItem('accessToken');
-    if (!token) {
-      console.log('No auth token, skipping saved status check');
-      setCheckingStatus(false);
-      setIsSaved(false);
-      return;
-    }
-
+    if (!token) { setCheckingStatus(false); setIsSaved(false); return; }
     setCheckingStatus(true);
     try {
-      console.log('Checking if book is saved...');
-      const response = await libraryService.isBookSaved(googleBooksId);
-      console.log('isBookSaved response:', response);
-      setIsSaved(response.data);
-      
-      if (response.data) {
-        const savedBook = await libraryService.getSavedBook(googleBooksId);
-        setSavedBookData(savedBook.data);
+      const res = await libraryService.isBookSaved(googleBooksId);
+      setIsSaved(res.data);
+      if (res.data) {
+        const saved = await libraryService.getSavedBook(googleBooksId);
+        setSavedBookData(saved.data);
         setEditFormData({
-          readingStatus: savedBook.data.readingStatus || 'WANT_TO_READ',
-          notes: savedBook.data.notes || '',
-          currentPage: savedBook.data.currentPage || '',
-          rating: savedBook.data.rating || '',
+          readingStatus: saved.data.readingStatus || 'WANT_TO_READ',
+          notes: saved.data.notes || '',
+          currentPage: saved.data.currentPage || '',
+          rating: saved.data.rating || '',
         });
       }
-    } catch (error) {
-      console.error('Error checking saved status:', error);
-      console.error('Error details:', error.response);
-      // Set to false on error so button becomes clickable
-      setIsSaved(false);
-      setSavedBookData(null);
-    } finally {
-      setCheckingStatus(false); // Always set to false
-      console.log('Check complete. isSaved:', isSaved, 'checkingStatus: false');
-    }
-  };
+    } catch { setIsSaved(false); setSavedBookData(null); }
+    finally { setCheckingStatus(false); }
+  }
 
-  const handleSaveBook = async () => {
-    console.log('handleSaveBook called!');
-    console.log('Book ID:', googleBooksId);
-    
+  async function handleSaveBook() {
     setSavingBook(true);
     try {
-      console.log('Calling libraryService.saveBook...');
-      const response = await libraryService.saveBook(googleBooksId,
-        book,
-         {
-        initialStatus: 'WANT_TO_READ'
-      });
-      console.log('Save response:', response);
-      
+      await libraryService.saveBook(googleBooksId, book, { initialStatus: 'WANT_TO_READ' });
       setIsSaved(true);
       toast.success('Book added to your library');
       await checkIfSaved();
-    } catch (error) {
-      console.error('Error saving book:', error);
-      console.error('Error response:', error.response);
-      toast.error(error.response?.data?.message || 'Failed to save book');
-    } finally {
-      setSavingBook(false);
-    }
-  };
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to save book'); }
+    finally { setSavingBook(false); }
+  }
 
-  const handleUnsaveBook = async () => {
+  async function handleUnsaveBook() {
     setSavingBook(true);
-    try {
-      await libraryService.unsaveBook(googleBooksId);
-      setIsSaved(false);
-      setSavedBookData(null);
-      toast.success('Book removed from library');
-    } catch (error) {
-      toast.error('Failed to remove book');
-    } finally {
-      setSavingBook(false);
-    }
-  };
+    try { await libraryService.unsaveBook(googleBooksId); setIsSaved(false); setSavedBookData(null); toast.success('Book removed from library'); }
+    catch { toast.error('Failed to remove book'); }
+    finally { setSavingBook(false); }
+  }
 
-  const handleUpdateBook = async (e) => {
-    e.preventDefault();
-    setSavingBook(true);
-    
+  async function handleUpdateBook(e) {
+    e.preventDefault(); setSavingBook(true);
     try {
-      const updateData = {
+      await libraryService.updateSavedBook(googleBooksId, {
         readingStatus: editFormData.readingStatus,
         notes: editFormData.notes || null,
         currentPage: editFormData.currentPage ? parseInt(editFormData.currentPage) : null,
         rating: editFormData.rating ? parseInt(editFormData.rating) : null,
-      };
-
-      await libraryService.updateSavedBook(googleBooksId, updateData);
+      });
       toast.success('Book updated successfully');
-      setEditDialogOpen(false);
+      setEditOpen(false);
       await checkIfSaved();
-    } catch (error) {
-      toast.error('Failed to update book');
-    } finally {
-      setSavingBook(false);
-    }
-  };
-
-  const formatAuthors = (authors) => {
-    if (!authors || authors.length === 0) return 'Unknown Author';
-    if (authors.length === 1) return authors[0];
-    if (authors.length === 2) return authors.join(' and ');
-    return `${authors.slice(0, -1).join(', ')}, and ${authors[authors.length - 1]}`;
-  };
-
-  const formatPageCount = (count) => {
-    if (!count) return null;
-    return `${count} pages`;
-  };
-
-  const getStatusBadgeVariant = (status) => {
-    const statusObj = READING_STATUSES.find(s => s.value === status);
-    return statusObj?.variant || 'secondary';
-  };
-
-  // Loading state
-  if (loading) {
-    return (
-      <div className="flex min-h-screen flex-col bg-white">
-        <Header />
-        <div className="flex flex-1 items-center justify-center">
-          <div className="text-center">
-            <div className="relative mx-auto mb-4 h-16 w-16">
-              <div className="absolute inset-0 rounded-full border-4 border-indigo-100"></div>
-              <div className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-indigo-600"></div>
-            </div>
-            <p className="text-sm text-gray-600">Loading book details...</p>
-          </div>
-        </div>
-      </div>
-    );
+    } catch { toast.error('Failed to update book'); }
+    finally { setSavingBook(false); }
   }
 
-  // Error state
-  if (error || !book) {
-    return (
-      <div className="flex min-h-screen flex-col bg-white">
-        <Header />
-        <div className="flex flex-1 flex-col items-center justify-center py-20 px-4">
-          <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-red-100 to-red-200">
-            <svg className="h-10 w-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <h3 className="mb-2 text-xl font-semibold text-gray-900">Failed to load book</h3>
-          <p className="mb-6 text-sm text-gray-600">{error || 'Something went wrong'}</p>
-          <Button
-            onClick={() => navigate(-1)}
-            variant="outline"
-            className="h-11 gap-2 rounded-lg border-2 border-indigo-200 bg-white px-6 font-semibold text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 transition-all"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Go Back
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  // Main content
-  return (
-    <div className="flex min-h-screen flex-col bg-white overflow-hidden">
+  /* ── Loading ── */
+  if (loading) return (
+    <div style={{ display: 'flex', minHeight: '100vh', flexDirection: 'column', background: '#f5f0e8', fontFamily: "'DM Sans', sans-serif" }}>
       <Header />
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid rgba(192,97,74,.2)', borderTopColor: '#c0614a', animation: 'spin .8s linear infinite', margin: '0 auto 14px' }} />
+          <p style={{ fontSize: 13, color: '#7a6e62' }}>Loading book details…</p>
+        </div>
+      </div>
+    </div>
+  );
 
-      <main className="flex-1">
-        {/* Hero Section */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-indigo-50/50 via-purple-50/30 to-pink-50/50 px-4 py-8 sm:px-6 lg:px-8">
-          <div className="pointer-events-none absolute inset-0">
-            <div className="absolute -top-40 right-[-10%] h-[500px] w-[500px] rounded-full bg-gradient-to-br from-indigo-400/10 via-purple-400/10 to-pink-400/10 blur-3xl" />
-          </div>
+  /* ── Error ── */
+  if (error || !book) return (
+    <div style={{ display: 'flex', minHeight: '100vh', flexDirection: 'column', background: '#f5f0e8', fontFamily: "'DM Sans', sans-serif" }}>
+      <Header />
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '64px 24px' }}>
+        <div style={{ width: 56, height: 56, borderRadius: 10, background: '#1a1612', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+          <BookOpen size={24} color='#c0614a' />
+        </div>
+        <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 700, color: '#1a1612', margin: '0 0 6px' }}>Failed to load book</p>
+        <p style={{ fontSize: 13, color: '#7a6e62', margin: '0 0 24px' }}>{error || 'Something went wrong'}</p>
+        <button onClick={() => navigate(-1)} style={{
+          display: 'inline-flex', alignItems: 'center', gap: 7, padding: '11px 22px',
+          fontSize: 13, fontWeight: 500, color: '#f5f0e8', background: '#1a1612',
+          border: 'none', borderRadius: 6, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+        }}><ArrowLeft size={14} /> Go back</button>
+      </div>
+    </div>
+  );
 
-          <div className="relative z-10 mx-auto max-w-7xl">
-            <Button
-              onClick={() => navigate(-1)}
-              variant="ghost"
-              className="mb-6 gap-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-semibold rounded-lg transition-all"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Search
-            </Button>
-          </div>
-        </section>
+  return (
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap');
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root { --ink:#1a1612;--cream:#f5f0e8;--cream2:#ede6d6;--terra:#c0614a;--muted:#7a6e62;--bdr:rgba(26,22,18,.1); }
+        body { background: var(--cream); font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; color: var(--ink); }
+        @keyframes spin    { to { transform: rotate(360deg); } }
+        @keyframes modalIn { from { opacity:0;transform:scale(.96); } to { opacity:1;transform:scale(1); } }
+        @keyframes fadeUp  { from { opacity:0;transform:translateY(16px); } to { opacity:1;transform:translateY(0); } }
+        .bd-main { animation: fadeUp .6s cubic-bezier(.16,1,.3,1) both; }
 
-        {/* Content Section */}
-        <section className="relative px-4 pb-20 -mt-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl">
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-              
-              {/* Left Column - Book Cover & Actions */}
-              <div className="md:col-span-1">
-                <div className="md:sticky md:top-24">
-                  <Card className="border border-indigo-100 bg-white/80 backdrop-blur-sm p-6 shadow-lg">
-                    {/* Cover Image */}
-                    <div className="mb-6 aspect-[2/3] overflow-hidden rounded-xl bg-gradient-to-br from-indigo-50 to-purple-50 shadow-md">
-                      {book.coverImage ? (
-                        <img
-                          src={book.coverImage}
-                          alt={book.title}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <BookOpen className="h-20 w-20 text-indigo-300" />
-                        </div>
-                      )}
-                    </div>
+        /* Description prose */
+        .bd-description p   { margin-bottom: 12px; }
+        .bd-description b,
+        .bd-description strong { font-weight: 500; }
+        .bd-description a   { color: var(--terra); text-decoration: none; }
 
-                    {/* Action Buttons */}
-                    {checkingStatus ? (
-                      <Button
-                        className="w-full gap-2 rounded-xl mb-4"
-                        disabled
-                      >
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Checking status...
-                      </Button>
-                    ) : !isSaved ? (
-                      <Button
-                        onClick={handleSaveBook}
-                        disabled={savingBook}
-                        className="group mb-4 w-full gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 font-semibold text-white shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:shadow-indigo-500/35 hover:scale-105 transition-all duration-300"
-                      >
-                        {savingBook ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Saving...
-                          </>
-                        ) : (
-                          <>
-                            <BookmarkPlus className="h-4 w-4" />
-                            Save to Library
-                          </>
-                        )}
-                      </Button>
-                    ) : (
-                      <div className="space-y-3 mb-4">
-                        <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-xl">
-                          <BookmarkCheck className="h-5 w-5 text-green-600" />
-                          <span className="text-sm font-semibold text-green-700">
-                            In Your Library
-                          </span>
-                        </div>
-                        
-                        <div className="flex gap-2">
-                          <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-                            <DialogTrigger asChild>
-                              <Button
-                                variant="outline"
-                                className="flex-1 gap-2 rounded-xl border-indigo-200 hover:bg-indigo-50"
-                              >
-                                <Edit3 className="h-4 w-4" />
-                                Edit
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-md">
-                              <DialogHeader>
-                                <DialogTitle>Update Book Details</DialogTitle>
-                                <DialogDescription>
-                                  Update your reading progress and notes
-                                </DialogDescription>
-                              </DialogHeader>
-                              
-                              <form onSubmit={handleUpdateBook} className="space-y-4">
-                                {/* Reading Status */}
-                                <div>
-                                  <Label htmlFor="status">Reading Status</Label>
-                                  <Select
-                                    value={editFormData.readingStatus}
-                                    onValueChange={(value) => 
-                                      setEditFormData({ ...editFormData, readingStatus: value })
-                                    }
-                                  >
-                                    <SelectTrigger className="mt-1">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {READING_STATUSES.map(status => (
-                                        <SelectItem key={status.value} value={status.value}>
-                                          {status.label}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
+        @media(max-width:768px) {
+          .bd-layout { grid-template-columns: 1fr !important; }
+          .bd-sticky { position: static !important; }
+        }
+      `}</style>
 
-                                {/* Current Page */}
-                                <div>
-                                  <Label htmlFor="currentPage">
-                                    Current Page {book.pageCount && `(of ${book.pageCount})`}
-                                  </Label>
-                                  <Input
-                                    id="currentPage"
-                                    type="number"
-                                    min="0"
-                                    max={book.pageCount || undefined}
-                                    value={editFormData.currentPage}
-                                    onChange={(e) => 
-                                      setEditFormData({ ...editFormData, currentPage: e.target.value })
-                                    }
-                                    placeholder="Enter current page"
-                                    className="mt-1"
-                                  />
-                                </div>
+      <EditDialog
+        open={editOpen} onClose={() => setEditOpen(false)}
+        book={book} formData={editFormData}
+        onChange={setEditFormData} onSubmit={handleUpdateBook} saving={savingBook}
+      />
 
-                                {/* Rating */}
-                                <div>
-                                  <Label htmlFor="rating">Your Rating (1-5)</Label>
-                                  <Select
-                                    value={editFormData.rating}
-                                    onValueChange={(value) => 
-                                      setEditFormData({ ...editFormData, rating: value })
-                                    }
-                                  >
-                                    <SelectTrigger className="mt-1">
-                                      <SelectValue placeholder="Select rating" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="">No rating</SelectItem>
-                                      <SelectItem value="1">⭐ 1 Star</SelectItem>
-                                      <SelectItem value="2">⭐⭐ 2 Stars</SelectItem>
-                                      <SelectItem value="3">⭐⭐⭐ 3 Stars</SelectItem>
-                                      <SelectItem value="4">⭐⭐⭐⭐ 4 Stars</SelectItem>
-                                      <SelectItem value="5">⭐⭐⭐⭐⭐ 5 Stars</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
+      <div style={{ display: 'flex', minHeight: '100vh', flexDirection: 'column', background: '#f5f0e8' }}>
+        <Header />
 
-                                {/* Notes */}
-                                <div>
-                                  <Label htmlFor="notes">Notes</Label>
-                                  <Textarea
-                                    id="notes"
-                                    value={editFormData.notes}
-                                    onChange={(e) => 
-                                      setEditFormData({ ...editFormData, notes: e.target.value })
-                                    }
-                                    placeholder="Your thoughts about this book..."
-                                    className="mt-1 min-h-[100px]"
-                                    maxLength={2000}
-                                  />
-                                  <p className="text-xs text-muted-foreground mt-1">
-                                    {editFormData.notes.length}/2000 characters
-                                  </p>
-                                </div>
+        <main style={{ flex: 1 }}>
 
-                                <div className="flex gap-2 pt-4">
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setEditDialogOpen(false)}
-                                    className="flex-1"
-                                  >
-                                    Cancel
-                                  </Button>
-                                  <Button
-                                    type="submit"
-                                    disabled={savingBook}
-                                    className="flex-1"
-                                  >
-                                    {savingBook ? (
-                                      <>
-                                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                                        Saving...
-                                      </>
-                                    ) : (
-                                      'Save Changes'
-                                    )}
-                                  </Button>
-                                </div>
-                              </form>
-                            </DialogContent>
-                          </Dialog>
-                          
-                          <Button
-                            onClick={handleUnsaveBook}
-                            disabled={savingBook}
-                            variant="outline"
-                            className="gap-2 rounded-xl border-red-200 text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    )}
+          {/* ── Ink strip hero ── */}
+          <div style={{
+            background: '#1a1612', paddingTop: 88, paddingBottom: 48,
+            paddingLeft: 48, paddingRight: 48, position: 'relative', overflow: 'hidden',
+          }}>
+            {/* Grain */}
+            <div style={{
+              position: 'absolute', inset: 0, opacity: .04, pointerEvents: 'none',
+              backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+            }} />
 
-                    {/* Saved Book Info */}
-                    {isSaved && savedBookData && (
-                      <div className="space-y-4 border-t border-indigo-100 pt-4 mb-4">
-                        {/* Reading Status */}
-                        <div>
-                          <p className="mb-2 text-xs font-medium text-gray-500">Status</p>
-                          <Badge variant={getStatusBadgeVariant(savedBookData.readingStatus)}>
-                            {READING_STATUSES.find(s => s.value === savedBookData.readingStatus)?.label}
-                          </Badge>
-                        </div>
+            <div style={{ maxWidth: 1100, margin: '0 auto', position: 'relative' }}>
+              <button onClick={() => navigate(-1)} style={{
+                display: 'inline-flex', alignItems: 'center', gap: 7, marginBottom: 32,
+                fontSize: 12, color: 'rgba(245,240,232,.5)', background: 'none', border: 'none',
+                cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", transition: 'color .2s',
+                padding: 0, letterSpacing: '0.02em',
+              }}
+                onMouseEnter={e => e.currentTarget.style.color = '#f5f0e8'}
+                onMouseLeave={e => e.currentTarget.style.color = 'rgba(245,240,232,.5)'}
+              >
+                <ArrowLeft size={13} /> Back
+              </button>
 
-                        {/* Reading Progress */}
-                        {savedBookData.readingProgress > 0 && (
-                          <div>
-                            <div className="flex justify-between mb-2">
-                              <p className="text-xs font-medium text-gray-500">Progress</p>
-                              <p className="text-xs font-semibold text-indigo-600">
-                                {savedBookData.readingProgress}%
-                              </p>
-                            </div>
-                            <Progress value={savedBookData.readingProgress} />
-                            {savedBookData.currentPage && book.pageCount && (
-                              <p className="text-xs text-gray-500 mt-1">
-                                Page {savedBookData.currentPage} of {book.pageCount}
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Your Rating */}
-                        {savedBookData.rating && (
-                          <div>
-                            <p className="mb-2 text-xs font-medium text-gray-500">Your Rating</p>
-                            <div className="flex items-center gap-1">
-                              {[...Array(5)].map((_, i) => (
-                                <Star
-                                  key={i}
-                                  className={`h-4 w-4 ${
-                                    i < savedBookData.rating
-                                      ? 'fill-yellow-400 text-yellow-400'
-                                      : 'text-gray-300'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Notes Preview */}
-                        {savedBookData.notes && (
-                          <div>
-                            <p className="mb-2 text-xs font-medium text-gray-500">Your Notes</p>
-                            <p className="text-sm text-gray-700 line-clamp-3">
-                              {savedBookData.notes}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Metadata */}
-                    <div className="space-y-4 border-t border-indigo-100 pt-4">
-                      {book.publisher && (
-                        <div>
-                          <p className="mb-1 text-xs font-medium text-gray-500">Publisher</p>
-                          <p className="text-sm text-gray-900">{book.publisher}</p>
-                        </div>
-                      )}
-                      {book.publishedDate && (
-                        <div className="flex items-start gap-2">
-                          <Calendar className="mt-0.5 h-4 w-4 text-indigo-500" />
-                          <div>
-                            <p className="mb-1 text-xs font-medium text-gray-500">Published</p>
-                            <p className="text-sm text-gray-900">{book.publishedDate}</p>
-                          </div>
-                        </div>
-                      )}
-                      {book.pageCount && (
-                        <div className="flex items-start gap-2">
-                          <BookOpen className="mt-0.5 h-4 w-4 text-purple-500" />
-                          <div>
-                            <p className="mb-1 text-xs font-medium text-gray-500">Pages</p>
-                            <p className="text-sm text-gray-900">{formatPageCount(book.pageCount)}</p>
-                          </div>
-                        </div>
-                      )}
-                      {book.isbn && (
-                        <div>
-                          <p className="mb-1 text-xs font-medium text-gray-500">ISBN</p>
-                          <p className="font-mono text-xs text-gray-900">{book.isbn}</p>
-                        </div>
-                      )}
-                    </div>
-                  </Card>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 32 }}>
+                {/* Cover thumb */}
+                <div style={{
+                  width: 90, flexShrink: 0, aspectRatio: '2/3',
+                  borderRadius: '4px 8px 8px 4px',
+                  overflow: 'hidden', boxShadow: '6px 8px 32px rgba(0,0,0,.4)',
+                  borderLeft: '5px solid #c0614a', background: '#2a2520',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  {book.coverImage
+                    ? <img src={book.coverImage} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : <BookOpen size={28} color='rgba(192,97,74,.5)' />
+                  }
                 </div>
-              </div>
 
-              {/* Right Column - Book Details */}
-              <div className="md:col-span-2 space-y-6">
-                
-                {/* Title and Author */}
-                <div>
-                  <h1 className="mb-3 text-4xl font-bold leading-tight text-gray-900 sm:text-5xl">
-                    {book.title}
-                  </h1>
-                  {book.authors && book.authors.length > 0 && (
-                    <p className="text-xl text-gray-700">
-                      by <span className="font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">{formatAuthors(book.authors)}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                    fontSize: 10, fontWeight: 500, letterSpacing: '0.12em',
+                    textTransform: 'uppercase', color: '#c0614a', marginBottom: 10,
+                  }}>
+                    <span style={{ display: 'block', width: 16, height: 1, background: '#c0614a' }} />
+                    Book details
+                  </span>
+                  <h1 style={{
+                    fontFamily: "'Playfair Display', serif",
+                    fontSize: 'clamp(26px,4vw,48px)', fontWeight: 900,
+                    lineHeight: 1.05, letterSpacing: '-0.02em', color: '#f5f0e8',
+                    margin: '0 0 10px',
+                    overflow: 'hidden', textOverflow: 'ellipsis',
+                    display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
+                  }}>{book.title}</h1>
+                  {book.authors?.length > 0 && (
+                    <p style={{ fontSize: 15, color: 'rgba(245,240,232,.6)', margin: '0 0 14px', fontWeight: 300 }}>
+                      by <span style={{ color: '#c0614a', fontWeight: 500, fontStyle: 'italic' }}>{formatAuthors(book.authors)}</span>
                     </p>
                   )}
+                  {book.averageRating && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <Stars rating={book.averageRating} color='#c49a3c' />
+                      <span style={{ fontSize: 14, fontWeight: 500, color: '#f5f0e8' }}>{book.averageRating}</span>
+                      {book.ratingsCount && <span style={{ fontSize: 12, color: 'rgba(245,240,232,.4)' }}>({book.ratingsCount.toLocaleString()} ratings)</span>}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Content grid ── */}
+          <div style={{ maxWidth: 1100, margin: '0 auto', padding: '40px 48px 80px' }}>
+            <div className="bd-layout" style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: 40, alignItems: 'start' }}>
+
+              {/* ── Left: sidebar ── */}
+              <div className="bd-sticky" style={{ position: 'sticky', top: 88 }}>
+
+                {/* Large cover */}
+                <div style={{
+                  aspectRatio: '2/3', borderRadius: '4px 10px 10px 4px',
+                  overflow: 'hidden', boxShadow: '4px 6px 28px rgba(26,22,18,.18)',
+                  borderLeft: '6px solid #c0614a', background: '#ede6d6',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  marginBottom: 20,
+                }}>
+                  {book.coverImage
+                    ? <img src={book.coverImage} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : <BookOpen size={40} color='rgba(192,97,74,.4)' />
+                  }
                 </div>
 
-                {/* Rating */}
-                {book.averageRating && (
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`h-5 w-5 ${
-                            i < Math.floor(book.averageRating)
-                              ? 'fill-yellow-400 text-yellow-400'
-                              : 'text-gray-300'
-                          }`}
-                        />
-                      ))}
+                {/* Library actions */}
+                {checkingStatus ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px', background: '#fff', border: '1px solid rgba(26,22,18,.1)', borderRadius: 6, marginBottom: 14, color: '#7a6e62', fontSize: 13 }}>
+                    <Loader2 size={14} style={{ animation: 'spin .8s linear infinite' }} /> Checking…
+                  </div>
+                ) : !isSaved ? (
+                  <button onClick={handleSaveBook} disabled={savingBook} style={{
+                    width: '100%', padding: '12px', marginBottom: 14, fontSize: 13, fontWeight: 500,
+                    color: '#f5f0e8', background: savingBook ? '#c0b8b0' : '#c0614a',
+                    border: 'none', borderRadius: 6, cursor: savingBook ? 'not-allowed' : 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                    fontFamily: "'DM Sans', sans-serif",
+                    boxShadow: '0 4px 16px rgba(192,97,74,.25)', transition: 'background .2s, box-shadow .2s',
+                  }}
+                    onMouseEnter={e => { if (!savingBook) e.currentTarget.style.background = '#a04e3b'; }}
+                    onMouseLeave={e => { if (!savingBook) e.currentTarget.style.background = '#c0614a'; }}
+                  >
+                    {savingBook
+                      ? <><Loader2 size={13} style={{ animation: 'spin .8s linear infinite' }} /> Saving…</>
+                      : <><BookmarkPlus size={14} /> Save to library</>}
+                  </button>
+                ) : (
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{
+                      display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px',
+                      background: 'rgba(58,122,74,.08)', border: '1px solid rgba(58,122,74,.25)',
+                      borderRadius: 6, marginBottom: 10,
+                    }}>
+                      <BookmarkCheck size={15} color='#3a7a4a' />
+                      <span style={{ fontSize: 13, fontWeight: 500, color: '#3a7a4a', fontFamily: "'DM Sans', sans-serif" }}>In your library</span>
                     </div>
-                    <span className="text-lg font-semibold text-gray-900">{book.averageRating}</span>
-                    {book.ratingsCount && (
-                      <span className="text-sm text-gray-500">
-                        ({book.ratingsCount.toLocaleString()} ratings)
-                      </span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => setEditOpen(true)} style={{
+                        flex: 1, padding: '9px', fontSize: 12, fontWeight: 500, color: '#1a1612',
+                        background: '#fff', border: '1px solid rgba(26,22,18,.15)', borderRadius: 6,
+                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        fontFamily: "'DM Sans', sans-serif", transition: 'border-color .2s',
+                      }}
+                        onMouseEnter={e => e.currentTarget.style.borderColor = '#c0614a'}
+                        onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(26,22,18,.15)'}
+                      ><Edit3 size={12} /> Edit</button>
+                      <button onClick={handleUnsaveBook} disabled={savingBook} style={{
+                        width: 38, padding: '9px', fontSize: 12, color: '#a04e3b',
+                        background: '#fff', border: '1px solid rgba(160,78,59,.25)', borderRadius: 6,
+                        cursor: savingBook ? 'not-allowed' : 'pointer',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        transition: 'background .15s',
+                      }}
+                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(160,78,59,.06)'}
+                        onMouseLeave={e => e.currentTarget.style.background = '#fff'}
+                      ><Trash2 size={13} /></button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Saved book progress */}
+                {isSaved && savedBookData && (
+                  <div style={{ background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8, padding: '16px', marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div>
+                      <p style={{ fontSize: 10, color: '#7a6e62', margin: '0 0 6px', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 500 }}>Status</p>
+                      <StatusPill status={savedBookData.readingStatus} />
+                    </div>
+                    {savedBookData.readingProgress > 0 && (
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                          <p style={{ fontSize: 10, color: '#7a6e62', margin: 0, letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 500 }}>Progress</p>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: '#c0614a' }}>{savedBookData.readingProgress}%</span>
+                        </div>
+                        <ProgressBar value={savedBookData.readingProgress} />
+                        {savedBookData.currentPage && book.pageCount && (
+                          <p style={{ fontSize: 11, color: '#7a6e62', margin: '5px 0 0' }}>p. {savedBookData.currentPage} of {book.pageCount}</p>
+                        )}
+                      </div>
+                    )}
+                    {savedBookData.rating && (
+                      <div>
+                        <p style={{ fontSize: 10, color: '#7a6e62', margin: '0 0 6px', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 500 }}>Your rating</p>
+                        <Stars rating={savedBookData.rating} size={14} color='#c49a3c' />
+                      </div>
+                    )}
+                    {savedBookData.notes && (
+                      <div>
+                        <p style={{ fontSize: 10, color: '#7a6e62', margin: '0 0 6px', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 500 }}>Your notes</p>
+                        <p style={{ fontSize: 12, color: '#3d352d', lineHeight: 1.55, margin: 0, display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                          {savedBookData.notes}
+                        </p>
+                      </div>
                     )}
                   </div>
                 )}
 
+                {/* Metadata */}
+                <div style={{ background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8, padding: '16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {book.publisher    && <MetaRow icon={BookOpen}  label="Publisher" value={book.publisher} />}
+                  {book.publishedDate&& <MetaRow icon={Calendar}  label="Published" value={book.publishedDate} />}
+                  {book.pageCount    && <MetaRow icon={BookOpen}  label="Pages"     value={`${book.pageCount} pages`} />}
+                  {book.language     && <MetaRow icon={Globe}     label="Language"  value={book.language.toUpperCase()} />}
+                  {book.ratingsCount && <MetaRow icon={Users}     label="Readers"   value={book.ratingsCount.toLocaleString()} />}
+                  {book.isbn         && (
+                    <div>
+                      <p style={{ fontSize: 10, color: '#7a6e62', margin: '0 0 3px', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 500 }}>ISBN</p>
+                      <p style={{ fontSize: 12, fontFamily: 'monospace', color: '#1a1612', margin: 0 }}>{book.isbn}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* ── Right: book info ── */}
+              <div className="bd-main" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+
                 {/* Categories */}
-                {book.categories && book.categories.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {book.categories.map((category, index) => (
-                      <span
-                        key={index}
-                        className="rounded-full border border-indigo-200 bg-indigo-50 px-4 py-1.5 text-xs font-medium text-indigo-700"
-                      >
-                        {category}
-                      </span>
+                {book.categories?.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+                    {book.categories.map((cat, i) => (
+                      <span key={i} style={{
+                        fontSize: 11, fontWeight: 500, padding: '4px 12px', borderRadius: 20,
+                        background: 'rgba(26,22,18,.05)', border: '1px solid rgba(26,22,18,.1)',
+                        color: '#3d352d', fontFamily: "'DM Sans', sans-serif",
+                      }}>{cat}</span>
                     ))}
                   </div>
                 )}
 
                 {/* Description */}
                 {book.description && (
-                  <Card className="border border-indigo-100 bg-white/80 backdrop-blur-sm p-6 shadow-sm">
-                    <h2 className="mb-4 text-lg font-semibold text-gray-900">About this book</h2>
-                    <div 
-                      className="prose prose-sm max-w-none text-gray-700 leading-relaxed"
+                  <div style={{ background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8, padding: '24px 28px', borderLeft: '3px solid #c0614a' }}>
+                    <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, fontWeight: 700, color: '#1a1612', margin: '0 0 14px' }}>
+                      About this book
+                    </h2>
+                    <div
+                      className="bd-description"
+                      style={{ fontSize: 14, color: '#3d352d', lineHeight: 1.7, fontWeight: 300 }}
                       dangerouslySetInnerHTML={{ __html: book.description }}
                     />
-                  </Card>
+                  </div>
                 )}
 
-                {/* Additional Details */}
-                <Card className="border border-indigo-100 bg-white/80 backdrop-blur-sm p-6 shadow-sm">
-                  <h2 className="mb-4 text-lg font-semibold text-gray-900">Additional Details</h2>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {book.language && (
-                      <div className="flex items-start gap-3">
-                        <div className="rounded-lg bg-gradient-to-br from-indigo-500 to-purple-500 p-2 shadow-sm">
-                          <Globe className="h-4 w-4 text-white" />
-                        </div>
-                        <div>
-                          <p className="mb-1 text-xs font-medium text-gray-500">Language</p>
-                          <p className="text-sm font-semibold text-gray-900">{book.language.toUpperCase()}</p>
-                        </div>
-                      </div>
-                    )}
-                    {book.ratingsCount && (
-                      <div className="flex items-start gap-3">
-                        <div className="rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 p-2 shadow-sm">
-                          <Users className="h-4 w-4 text-white" />
-                        </div>
-                        <div>
-                          <p className="mb-1 text-xs font-medium text-gray-500">Readers</p>
-                          <p className="text-sm font-semibold text-gray-900">{book.ratingsCount.toLocaleString()}</p>
-                        </div>
-                      </div>
-                    )}
+                {/* Details card */}
+                <div style={{ background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8, padding: '24px 28px' }}>
+                  <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, fontWeight: 700, color: '#1a1612', margin: '0 0 18px' }}>
+                    Book details
+                  </h2>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px,1fr))', gap: 16 }}>
+                    {book.language     && <MetaRow icon={Globe}  label="Language" value={book.language.toUpperCase()} />}
+                    {book.ratingsCount && <MetaRow icon={Users}  label="Readers"  value={book.ratingsCount.toLocaleString()} />}
+                    {book.pageCount    && <MetaRow icon={BookOpen} label="Pages"  value={`${book.pageCount} pages`} />}
+                    {book.publisher    && <MetaRow icon={BookOpen} label="Publisher" value={book.publisher} />}
                   </div>
-                </Card>
+                </div>
+
               </div>
             </div>
           </div>
-        </section>
-      </main>
+        </main>
 
-      <Footer />
-    </div>
+        <Footer />
+      </div>
+    </>
   );
 };
 
