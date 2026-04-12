@@ -2,6 +2,7 @@ package com.fortread.backend.domain.fort.repository;
 
 
 import com.fortread.backend.domain.fort.entity.FortMember;
+import com.fortread.backend.domain.fort.enums.FortStatus;
 import com.fortread.backend.domain.fort.enums.MemberRole;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,7 +46,5 @@ public interface FortMemberRepository extends JpaRepository<FortMember,Long> {
 
     @Query("SELECT COUNT(fm) FROM FortMember fm WHERE fm.user.email = :email AND fm.isBanned = false")
     int countByUserEmailAndIsBannedFalse(@Param("email") String email);
-
-
 
 }

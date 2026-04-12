@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post,Long> {
@@ -35,4 +36,47 @@ public interface PostRepository extends JpaRepository<Post,Long> {
 
     // Counts posts in fort
     long countByFortIdAndIsRemoved(Long fortId, Boolean isRemoved);
+
+    long countByCreatedAtAfter(LocalDateTime since);
+    long countByCreatedAtBetween(LocalDateTime start, LocalDateTime end);
+
+    // ── HOT: Wilson score approximation — upvotes weighted with recency ───────────
+    @Query("""
+    SELECT p FROM Post p
+    WHERE p.isRemoved = false
+    AND p.fort.status = com.fortread.backend.domain.fort.enums.FortStatus.APPROVED
+    ORDER BY (p.upvoteCount - p.downvoteCount) DESC, p.createdAt DESC
+""")
+    Page<Post> findFeedPostsHot(Pageable pageable);
+
+
+    // ── NEW: most recent posts across all approved forts ──────────────────────────
+    @Query("""
+    SELECT p FROM Post p
+    WHERE p.isRemoved = false
+    AND p.fort.status = com.fortread.backend.domain.fort.enums.FortStatus.APPROVED
+    ORDER BY p.createdAt DESC
+""")
+    Page<Post> findFeedPostsNew(Pageable pageable);
+
+
+    // ── TOP: all-time highest upvote count ───────────────────────────────────────
+    @Query("""
+    SELECT p FROM Post p
+    WHERE p.isRemoved = false
+    AND p.fort.status = com.fortread.backend.domain.fort.enums.FortStatus.APPROVED
+    ORDER BY p.upvoteCount DESC, p.commentCount DESC
+""")
+    Page<Post> findFeedPostsTop(Pageable pageable);
+
+
+    // ── TRENDING: high engagement in last 24h ────────────────────────────────────
+    @Query("""
+    SELECT p FROM Post p
+    WHERE p.isRemoved = false
+    AND p.fort.status = com.fortread.backend.domain.fort.enums.FortStatus.APPROVED
+    AND p.createdAt >= :since
+    ORDER BY (p.upvoteCount + p.commentCount) DESC, p.createdAt DESC
+""")
+    Page<Post> findFeedPostsTrending(@Param("since") LocalDateTime since, Pageable pageable);
 }

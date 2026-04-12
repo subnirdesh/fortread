@@ -28,7 +28,7 @@ public class BookSearchItemResponse {
         private String isbn;
         private Integer pageCount;
         private List<String> categories;
-        private boolean isSaved; //  TODO:Is this book saved by current user?
+        private boolean isSaved;
     }
 
 

@@ -59,4 +59,12 @@ public interface FortRepository extends JpaRepository<Fort,Long> {
     long countRejectedToday(@Param("startOfDay") LocalDateTime startOfDay);
 
     Page<Fort> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    // Count approved forts created after a date (for "new in period" metric)
+    long countByStatusAndCreatedAtAfter(FortStatus status, LocalDateTime since);
+
+    // Count open (pending) reports across all forts
+    // Uses Report entity — adjust class name if yours differs
+    @Query("SELECT COUNT(r) FROM Report r WHERE r.status = 'PENDING'")
+    long countOpenReports();
 }

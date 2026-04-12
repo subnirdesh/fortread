@@ -13,6 +13,10 @@ import com.fortread.backend.forts.dto.*;
 import com.fortread.backend.forts.service.CommentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -198,6 +202,34 @@ public class CommentServiceImpl implements CommentService {
         commentRepository.save(comment);
 
         log.info("Comment vote removed for {} by {}", commentId, userEmail);
+    }
+
+    @Override
+    public Page<MyCommentResponse> getMyComments(String email, Pageable pageable) {
+
+        Pageable sortedPageable = PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+
+        Page<Comment> comments =
+                commentRepository.findByUserEmailOrderByCreatedAtDesc(email, sortedPageable);
+
+        return comments.map(comment -> MyCommentResponse.builder()
+                .id(comment.getId())
+                .content(comment.getIsRemoved() ? "[removed]" : comment.getContent())
+                .isAnonymous(comment.getIsAnonymous())
+                .isRemoved(comment.getIsRemoved())
+                .upvoteCount(comment.getUpvoteCount() != null ? comment.getUpvoteCount() : 0)
+                .downvoteCount(comment.getDownvoteCount() != null ? comment.getDownvoteCount() : 0)
+                .createdAt(comment.getCreatedAt())
+                .updatedAt(comment.getUpdatedAt())
+                .postId(comment.getPost().getId())
+                .postTitle(comment.getPost().getTitle())
+                .fortName(comment.getPost().getFort().getName())
+                .fortDisplayName(comment.getPost().getFort().getDisplayName())
+                .build());
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────

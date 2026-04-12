@@ -55,7 +55,6 @@ public class RecommendationServiceImpl implements RecommendationService {
     ) {}
 
     // ── Public API ─────────────────────────────────────────────────────────────
-
     @Override
     public DiscoverResponse discover(String prompt) {
 
@@ -69,8 +68,7 @@ public class RecommendationServiceImpl implements RecommendationService {
             long elapsed = System.currentTimeMillis() - startTime;
             statsService.record(RecommendationStatsService.MODEL_GEMINI,
                     elapsed, true, false,
-                    cached.get().getBooks() != null
-                            ? cached.get().getBooks().size() : 0);
+                    cached.get().getBooks() != null ? cached.get().getBooks().size() : 0);
             log.info("Cache HIT — discover '{}'", promptKey);
             return DiscoverResponse.builder()
                     .aiShelf(cached.get())
@@ -83,10 +81,16 @@ public class RecommendationServiceImpl implements RecommendationService {
 
             GeminiIntentDto intent = geminiClient.extractIntent(prompt);
 
+            // Fix query format before sending to Google Books
+            String formattedQuery = formatGoogleBooksQuery(intent.getGoogleBooksQuery());
+            log.info("Formatted Google Books query: '{}'", formattedQuery);
+
             List<BookSearchItemResponse> books = fetchAndFilterFromGoogle(
-                    intent.getGoogleBooksQuery(),
+                    formattedQuery,
                     config.getShelves().getBooksPerShelf()
             );
+
+            log.info("Google Books returned {} books for query '{}'", books.size(), formattedQuery);
 
             BookShelfDto aiShelf = BookShelfDto.builder()
                     .title(intent.getShelfTitle())
@@ -96,22 +100,17 @@ public class RecommendationServiceImpl implements RecommendationService {
                     .books(books)
                     .build();
 
-            // 3. Persist to DB
+            // Persist to DB cache
             try {
                 bookCacheService.saveDiscoverResult(promptKey, prompt, aiShelf);
             } catch (Exception e) {
                 log.warn("Failed to persist discover cache: {}", e.getMessage());
             }
 
-
             long elapsed = System.currentTimeMillis() - startTime;
-            statsService.record(
-                    RecommendationStatsService.MODEL_GEMINI,
-                    elapsed,
-                    false, // cache miss
-                    false, // no error
-                    aiShelf.getBooks() != null ? aiShelf.getBooks().size() : 0
-            );
+            statsService.record(RecommendationStatsService.MODEL_GEMINI,
+                    elapsed, false, false,
+                    aiShelf.getBooks() != null ? aiShelf.getBooks().size() : 0);
 
             return DiscoverResponse.builder()
                     .aiShelf(aiShelf)
@@ -120,18 +119,11 @@ public class RecommendationServiceImpl implements RecommendationService {
 
         } catch (Exception e) {
             long elapsed = System.currentTimeMillis() - startTime;
-            statsService.record(
-                    RecommendationStatsService.MODEL_GEMINI,
-                    elapsed,
-                    false, // cache miss
-                    true,  // error occurred
-                    0
-            );
-
+            statsService.record(RecommendationStatsService.MODEL_GEMINI,
+                    elapsed, false, true, 0);
             throw e;
         }
     }
-
 
 
     /**
@@ -205,5 +197,33 @@ public class RecommendationServiceImpl implements RecommendationService {
     private String truncate(String text, int max) {
         if (text == null) return null;
         return text.length() <= max ? text : text.substring(0, max - 3) + "...";
+    }
+
+    // ── Query formatter ────────────────────────────────────────────────────────
+
+    /**
+     * Google Books API only supports a single word after subject:.
+     * Gemini may return "subject:fiction grief healing" — this method
+     * extracts the subject filter and moves remaining keywords to the front.
+     *
+     * Input:  "subject:fiction grief healing short stories"
+     * Output: "grief healing short stories subject:fiction"
+     */
+    private String formatGoogleBooksQuery(String query) {
+        if (query == null || query.isBlank()) return "";
+
+        if (!query.contains("subject:")) {
+            return query.trim();
+        }
+
+        String[] parts = query.split("subject:", 2);
+        String beforeSubject = parts[0].trim();
+        String[] subjectParts = parts[1].trim().split("\\s+", 2);
+
+        String subjectFilter = "subject:" + subjectParts[0];
+        String remainingKeywords = subjectParts.length > 1 ? subjectParts[1].trim() : "";
+
+        String keywords = (beforeSubject + " " + remainingKeywords).trim();
+        return keywords.isBlank() ? subjectFilter : keywords + " " + subjectFilter;
     }
 }

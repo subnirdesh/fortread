@@ -4,5 +4,6 @@ public enum ReportStatus {
     OPEN,
     UNDER_REVIEW,
     RESOLVED,
-    DISMISSED
+    DISMISSED,
+    PENDING
 }

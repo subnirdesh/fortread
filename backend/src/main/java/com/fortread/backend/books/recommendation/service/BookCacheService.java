@@ -194,6 +194,33 @@ public class BookCacheService {
         log.info("Expired cache entries cleaned up");
     }
 
+    @Transactional
+    public void saveDiscoverResultWithTtl(String promptKey, String originalPrompt,
+                                          BookShelfDto shelf, int ttlHours) {
+        try {
+            String json = objectMapper.writeValueAsString(shelf.getBooks());
+            LocalDateTime now = LocalDateTime.now();
+
+            CachedDiscoverResult entity = discoverRepo.findByPromptKey(promptKey)
+                    .orElse(CachedDiscoverResult.builder().promptKey(promptKey).build());
+
+            entity.setOriginalPrompt(originalPrompt);
+            entity.setShelfTitle(shelf.getTitle());
+            entity.setShelfSubtitle(shelf.getSubtitle());
+            entity.setMatchTag(shelf.getMatchTag());
+            entity.setBooksJson(json);
+            entity.setCachedAt(now);
+            entity.setExpiresAt(now.plusHours(ttlHours));
+
+            discoverRepo.save(entity);
+            log.debug("Discover result cached: key='{}', TTL={}h", promptKey, ttlHours);
+
+        } catch (Exception e) {
+            log.error("Failed to cache discover result '{}': {}", promptKey, e.getMessage());
+        }
+    }
+
+
     // ── Private deserialisation helpers ───────────────────────────────────────
 
     private BookShelfDto deserialiseShelf(CachedShelf entity) {

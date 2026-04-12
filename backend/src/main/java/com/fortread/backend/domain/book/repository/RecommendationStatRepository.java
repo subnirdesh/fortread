@@ -60,4 +60,6 @@ public interface RecommendationStatRepository extends JpaRepository<Recommendati
 
     @Query("SELECT COUNT(r) FROM RecommendationStat r WHERE r.requestedAt >= :since")
     long countTotalSince(@Param("since") LocalDateTime since);
+
+    long countByRequestedAtBetween(LocalDateTime start, LocalDateTime end);
 }
