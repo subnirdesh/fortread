@@ -58,8 +58,6 @@ public class AuthServiceImpl implements AuthService {
         saveRefreshToken(user,refreshToken);
 
         // returning both tokens
-
-
         return LoginResponse.builder()
                 .email(user.getEmail())
                 .username(user.getUserName())
@@ -79,7 +77,7 @@ public class AuthServiceImpl implements AuthService {
     public Map<String, String> refreshAccessToken(RefreshTokenRequest refreshTokenRequest) {
 
         //Finding refresh token in database
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(refreshTokenRequest.refreshToken())
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(refreshTokenRequest.getRefreshToken())
                 .orElseThrow(() -> new ApiException(
                         "Invalid refresh token",
                         HttpStatus.UNAUTHORIZED

@@ -6,9 +6,8 @@ import com.fortread.backend.domain.fort.entity.Fort;
 import com.fortread.backend.domain.user.enums.AuthProvider;
 import com.fortread.backend.domain.user.enums.Role;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -25,11 +24,13 @@ import java.util.Set;
 @Entity
 @Getter
 @Setter
-@NoArgsConstructor
+@SuperBuilder
 @Table(name = "users",
         indexes = {
                 @Index(name = "idx_user_email", columnList = "email")
         })
+@NoArgsConstructor
+@AllArgsConstructor
 public class User extends BaseEntity {
 
     @Column(name = "email", unique = true, nullable = false)

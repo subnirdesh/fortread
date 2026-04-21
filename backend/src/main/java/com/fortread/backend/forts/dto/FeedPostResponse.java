@@ -1,9 +1,6 @@
 package com.fortread.backend.forts.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.time.LocalDateTime;
 
@@ -17,6 +14,8 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Getter
+@Setter
 public class FeedPostResponse {
     private Long          id;
     private String        title;
@@ -44,4 +43,5 @@ public class FeedPostResponse {
     private Integer       userVote;        // 1, -1, or null
 
     private LocalDateTime createdAt;
+
 }

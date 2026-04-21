@@ -2,6 +2,7 @@ package com.fortread.backend.domain.user.service;
 
 
 
+import com.fortread.backend.domain.book.repository.UserBookRepository;
 import com.fortread.backend.domain.fort.repository.FortMemberRepository;
 import com.fortread.backend.domain.user.dto.UserProfileDto;
 import com.fortread.backend.domain.user.entity.User;
@@ -18,6 +19,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     private final UserRepository       userRepository;
     private final FortMemberRepository fortMemberRepository;
+    private final UserBookRepository bookRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -54,13 +56,13 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     private UserProfileDto.Response buildResponse(User user) {
         // Count forts joined (as member, not creator)
-        int fortsJoined = fortMemberRepository.countByUserEmailAndIsBannedFalse(user.getEmail());
+        int fortsJoined = Math.toIntExact(fortMemberRepository.countApprovedJoinedForts(user.getId()));
 
         // Count forts created
         int fortsCreated = user.getForts() != null ? user.getForts().size() : 0;
 
         // Count saved books
-        int savedBooks = user.getSavedBooks() != null ? user.getSavedBooks().size() : 0;
+        int savedBooks = Math.toIntExact(bookRepository.countByUserId(user.getId()));
 
         return UserProfileDto.Response.builder()
                 .email(user.getEmail())

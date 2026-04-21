@@ -8,6 +8,7 @@ import com.fortread.backend.domain.fort.enums.ReportType;
 import com.fortread.backend.domain.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
+import lombok.experimental.SuperBuilder;
 
 @Entity
 @Table(name = "reports",
@@ -23,7 +24,7 @@ import lombok.*;
         ))
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@SuperBuilder
 @Getter
 @Setter
 @EqualsAndHashCode(onlyExplicitlyIncluded = true, callSuper = false)

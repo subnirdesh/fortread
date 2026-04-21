@@ -152,6 +152,10 @@ public class FortServiceImpl implements FortService {
 
         fortMemberRepository.save(member);
 
+        // ── Updating memberCount ──
+        fort.setMemberCount(fort.getMemberCount() + 1);
+        fortRepository.save(fort);
+
         log.info("User {} joined fort {}", userEmail, fortName);
     }
 
@@ -172,6 +176,10 @@ public class FortServiceImpl implements FortService {
 
         fortMemberRepository.delete(member);
 
+        // ── Updating memberCount ──
+        fort.setMemberCount(Math.max(0, fort.getMemberCount() - 1));
+        fortRepository.save(fort);
+
         log.info("User {} left fort {}", userEmail, fortName);
     }
 
@@ -183,6 +191,7 @@ public class FortServiceImpl implements FortService {
                 user.getId(), pageable);
 
         return members.map(member -> mapToFortResponse(member.getFort(), user.getId()));
+
     }
 
     @Override

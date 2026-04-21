@@ -1,9 +1,8 @@
 package com.fortread.backend.integration.googlebooks.dto;
 
 
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import lombok.*;
 
 import java.util.List;
 
@@ -11,6 +10,9 @@ import java.util.List;
  * Root response from Google Books API
  */
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class GoogleBooksApiResponse {
 
     private String kind;

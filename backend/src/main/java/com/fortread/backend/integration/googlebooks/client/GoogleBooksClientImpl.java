@@ -10,11 +10,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
-/**
- * Implementation of Google Books API client
- */
+import java.util.Collections;
+import java.util.Optional;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -23,144 +24,129 @@ public class GoogleBooksClientImpl implements GoogleBooksClient {
     private final RestClient googleBookRestClient;
     private final GoogleBooksConfig config;
 
+    private static final int MAX_RETRIES = 3;
 
     @Override
-    public GoogleBooksApiResponse searchBooks(BookSearchRequest bookSearchRequest, int page, int size) {
-        log.info("Searching Google Books: query='{}', filters={}, page={}, size={}",
-                bookSearchRequest.getQuery(), bookSearchRequest,page,size);
+    public GoogleBooksApiResponse searchBooks(BookSearchRequest request, int page, int size) {
 
+        String query = buildAdvancedQuery(request);
+        int startIndex = page * size;
 
-        try{
+        int attempt = 0;
+        long delay = 500;
 
-                // Build ingadvanced query string
-                String query = buildAdvancedQuery(bookSearchRequest);
+        while (attempt < MAX_RETRIES) {
+            try {
+                log.info("Google Books call attempt {} for query='{}'", attempt + 1, request.getQuery());
 
-                // Calculating start index for pagination
-                int startIndex = page * size;
-
-                // Building URL with  parameters
-                StringBuilder urlBuilder = new StringBuilder("/volumes");
-                urlBuilder.append("?q=").append(query);
-                urlBuilder.append("&maxResults=").append(size);
-                urlBuilder.append("&startIndex=").append(startIndex);
-
-                // AdDING sort order if not default
-                if (bookSearchRequest.getSortOrder() == BookSearchRequest.SortOrder.NEWEST) {
-                    urlBuilder.append("&orderBy=newest");
-                }
-
-                // Adding API key if configured
-                if (config.getApiKey() != null && !config.getApiKey().isEmpty()) {
-                    urlBuilder.append("&key=").append(config.getApiKey());
-                }
-
-                String url = urlBuilder.toString();
-                log.debug("Request URL: {}", url);
-
-                // Making Http Call
-                GoogleBooksApiResponse response=googleBookRestClient.get()
-                        .uri(url)
+                GoogleBooksApiResponse response = googleBookRestClient.get()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/volumes")
+                                .queryParam("q", query)
+                                .queryParam("maxResults", size)
+                                .queryParam("startIndex", startIndex)
+                                .queryParamIfPresent("orderBy",
+                                        request.getSortOrder() == BookSearchRequest.SortOrder.NEWEST
+                                                ? Optional.of("newest") : Optional.empty())
+                                .queryParamIfPresent("key",
+                                        Optional.ofNullable(config.getApiKey()))
+                                .build())
                         .retrieve()
                         .body(GoogleBooksApiResponse.class);
 
-            log.info("Response received: {}", response);
-            log.info("Total items: {}", response != null ? response.getTotalItems() : "null");
-            log.info("Items count: {}",
-                    response != null && response.getItems() != null ? response.getItems().size() : 0);
+                int count = (response != null && response.getItems() != null)
+                        ? response.getItems().size() : 0;
 
-            log.info("Found {} books", response != null ? response.getTotalItems() : 0);
-                log.info("Key {} ?", config.getApiKey() != null ? "Used" : "not Used");
-                return response;
+                log.info("Google Books success: {} items", count);
 
-        } catch(Exception e){
-            log.error("Error calling Google Books API", e);
-            throw new ApiException(
-                    "Failed to search books: " + e.getMessage(),
-                    HttpStatus.SERVICE_UNAVAILABLE
-            );
+                return response != null ? response : emptyResponse();
+
+            } catch (HttpServerErrorException.ServiceUnavailable ex) {
+                attempt++;
+                log.warn("503 from Google Books (attempt {}/{})", attempt, MAX_RETRIES);
+
+                if (attempt >= MAX_RETRIES) {
+                    return emptyResponse();
+                }
+
+                sleep(delay);
+                delay *= 2;
+
+            } catch (Exception ex) {
+                log.error("Google Books API failed", ex);
+                return emptyResponse();
+            }
         }
+
+        return emptyResponse();
     }
 
-    /**
-     * Build advanced query string based on search type and filters
-     *
-     * Google Books API query syntax:
-     * - intitle:term    -> Search in title
-     * - inauthor:term   -> Search in author
-     * - isbn:term       -> Search by ISBN
-     * - subject:term    -> Search by category
-     * - term            -> Search all fields
-     */
-    private String buildAdvancedQuery(BookSearchRequest request){
+    // ------------------------
+    // Query Builder (FIXED)
+    // ------------------------
+    private String buildAdvancedQuery(BookSearchRequest request) {
 
-        StringBuilder queryBuilder=new StringBuilder();
-        String searchTerm = request.getQuery().trim();
+        StringBuilder queryBuilder = new StringBuilder();
+        String term = request.getQuery().trim();
 
-        // Apply search type filter
-        switch(request.getSearchType()){
-
+        switch (request.getSearchType()) {
             case TITLE:
-                //Searching only on TITLE field
-                queryBuilder.append("intitle:").append(searchTerm);
+                queryBuilder.append("intitle:").append(term);
                 break;
-
             case AUTHOR:
-                //Searching only on AUTHOR field
-                queryBuilder.append("inauthor:").append(searchTerm);
+                queryBuilder.append("inauthor:").append(term);
                 break;
-
             case ISBN:
-                //Searching only on ISBN Field
-                queryBuilder.append("isbn:").append(searchTerm);
-
+                queryBuilder.append("isbn:").append(term);
+                break;
             case ALL:
             default:
-                // Searching in all fields
-                queryBuilder.append(searchTerm);
-                break;
+                queryBuilder.append(term);
         }
 
-        // Applying category filtering if provided
         if (request.getCategory() != null && !request.getCategory().isEmpty()) {
-            // Adding category with + operator for AND logic
             queryBuilder.append("+subject:").append(request.getCategory());
         }
 
-        String finalQuery = queryBuilder.toString();
-        log.debug("Built query: {}", finalQuery);
-
-
-        return  finalQuery;
-
+        return queryBuilder.toString();
     }
 
+    // ------------------------
+    // Fallback
+    // ------------------------
+    private GoogleBooksApiResponse emptyResponse() {
+        return GoogleBooksApiResponse.builder()
+                .items(Collections.emptyList())
+                .totalItems(0)
+                .build();
+    }
 
+    private void sleep(long delay) {
+        try {
+            Thread.sleep(delay);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    // ------------------------
+    // Get by ID (cleaned)
+    // ------------------------
     @Override
     public GoogleBookItem getBookById(String volumeId) {
 
-        log.info("Fetching book details for volumeId={}", volumeId);
-
-        try{
-            String url = "/volumes/{volumeId}";
-
-            if (config.getApiKey() != null && !config.getApiKey().isEmpty()) {
-                url += "?key={apiKey}";
-            }
-
-            GoogleBookItem book = googleBookRestClient.get()
-                    .uri(url, volumeId, config.getApiKey())
+        try {
+            return googleBookRestClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/volumes/{id}")
+                            .queryParamIfPresent("key", Optional.ofNullable(config.getApiKey()))
+                            .build(volumeId))
                     .retrieve()
                     .body(GoogleBookItem.class);
 
-
-            log.info("Retrieved book: {}", book != null ? book.getVolumeInfo().getTitle() : "null");
-            return book;
         } catch (Exception e) {
-            log.error("Error fetching book by ID", e);
-            throw new ApiException(
-                    "Failed to fetch book details: " + e.getMessage(),
-                    HttpStatus.SERVICE_UNAVAILABLE
-            );
+            log.error("Error fetching book {}", volumeId, e);
+            throw new ApiException("Failed to fetch book", HttpStatus.SERVICE_UNAVAILABLE);
         }
     }
 }

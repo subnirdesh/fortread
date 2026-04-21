@@ -1,7 +1,10 @@
 package com.fortread.backend.integration.googlebooks.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
@@ -11,6 +14,8 @@ import java.util.List;
  */
  @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
+ @AllArgsConstructor
+ @NoArgsConstructor
 public class GoogleVolumeInfo {
     private String title;
 
@@ -35,6 +40,7 @@ public class GoogleVolumeInfo {
      */
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @Builder
     public static class ImageLinks {
         private String smallThumbnail;
         private String thumbnail;
@@ -45,6 +51,8 @@ public class GoogleVolumeInfo {
      */
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
+    @Builder
+    @AllArgsConstructor
     public static class IndustryIdentifier {
         private String type; // "ISBN_10" or "ISBN_13"
         private String identifier;

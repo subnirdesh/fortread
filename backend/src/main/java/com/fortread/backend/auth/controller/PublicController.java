@@ -31,16 +31,12 @@ public class PublicController {
     public ResponseEntity<ApiResponse<Map<String, Long>>> getPublicStats() {
         // Get total user count
         long totalUsers = userRepository.count();
-        
-        // TODO: Add more stats as your app grows:
-        // - Total books tracked (if you have a Book entity)
-        // - Total notes/highlights (if you have a Note entity)
-        // - etc.
+
         
         Map<String, Long> stats = Map.of(
                 "totalUsers", totalUsers,
-                "totalBooksTracked", 0L, // Placeholder - update when you have Book entity
-                "totalNotesShared", 0L  // Placeholder - update when you have Note entity
+                "totalBooksTracked", 0L,
+                "totalNotesShared", 0L
         );
 
         ApiResponse<Map<String, Long>> response = ApiResponse.success(

@@ -209,7 +209,7 @@ public class RecommendationServiceImpl implements RecommendationService {
      * Input:  "subject:fiction grief healing short stories"
      * Output: "grief healing short stories subject:fiction"
      */
-    private String formatGoogleBooksQuery(String query) {
+    String formatGoogleBooksQuery(String query) {
         if (query == null || query.isBlank()) return "";
 
         if (!query.contains("subject:")) {

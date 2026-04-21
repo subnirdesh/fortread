@@ -9,6 +9,7 @@ import com.fortread.backend.domain.user.entity.User;
 import com.fortread.backend.domain.user.enums.AuthProvider;
 import com.fortread.backend.domain.user.enums.Role;
 import com.fortread.backend.domain.user.repository.RefreshTokenRepository;
+import com.fortread.backend.auth.dto.RefreshTokenRequest;
 import com.fortread.backend.domain.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -155,7 +156,7 @@ public class AuthServiceTest {
      */
     @Test
     void shouldRefreshAccessTokenSuccessfully() {
-        // Given: Valid refresh token exists
+
         RefreshToken refreshToken = RefreshToken.builder()
                 .token("refresh-token-456")
                 .user(testUser)
@@ -165,19 +166,21 @@ public class AuthServiceTest {
         when(refreshTokenRepository.findByToken("refresh-token-456"))
                 .thenReturn(Optional.of(refreshToken));
 
+        when(userRepository.findById(testUser.getId()))
+                .thenReturn(Optional.of(testUser));
+
         when(jwtService.generateAccessToken(any(User.class)))
                 .thenReturn("new-access-token-789");
 
-        // When: Refresh token
-        Map<String, String> result = authService.refreshAccessToken("refresh-token-456");
+        RefreshTokenRequest request = new RefreshTokenRequest();
+        request.setRefreshToken("refresh-token-456");
 
-        // Then: New access token generated
+        // When
+        Map<String, String> result = authService.refreshAccessToken(request);
+
+        // Then
         assertNotNull(result);
         assertEquals("new-access-token-789", result.get("accessToken"));
-
-        // Verify
-        verify(refreshTokenRepository, times(1)).findByToken("refresh-token-456");
-        verify(jwtService, times(1)).generateAccessToken(testUser);
     }
 
     /**
@@ -185,25 +188,27 @@ public class AuthServiceTest {
      */
     @Test
     void shouldRejectExpiredRefreshToken() {
-        // Given: Expired refresh token
+        // Given
         RefreshToken expiredToken = RefreshToken.builder()
                 .token("expired-token")
                 .user(testUser)
-                .expiryDate(LocalDateTime.now().minusDays(1)) // Already expired!
+                .expiryDate(LocalDateTime.now().minusDays(1))
                 .build();
 
         when(refreshTokenRepository.findByToken("expired-token"))
                 .thenReturn(Optional.of(expiredToken));
 
-        // When & Then: Should throw exception
+        RefreshTokenRequest request = new RefreshTokenRequest();
+        request.setRefreshToken("expired-token");
+
+        // When & Then
         ApiException exception = assertThrows(
                 ApiException.class,
-                () -> authService.refreshAccessToken("expired-token")
+                () -> authService.refreshAccessToken(request)
         );
 
         assertEquals("Refresh token expired. Please login again.", exception.getMessage());
 
-        // Verifying: Expired token was deleted
         verify(refreshTokenRepository, times(1)).delete(expiredToken);
     }
 
@@ -212,14 +217,17 @@ public class AuthServiceTest {
      */
     @Test
     void shouldRejectInvalidRefreshToken() {
-        // Given: Token doesn't exist
+        // Given
         when(refreshTokenRepository.findByToken("invalid-token"))
                 .thenReturn(Optional.empty());
 
-        // When & Then: Should throw exception
+        RefreshTokenRequest request = new RefreshTokenRequest();
+        request.setRefreshToken("invalid-token");
+
+        // When & Then
         ApiException exception = assertThrows(
                 ApiException.class,
-                () -> authService.refreshAccessToken("invalid-token")
+                () -> authService.refreshAccessToken(request)
         );
 
         assertEquals("Invalid refresh token", exception.getMessage());

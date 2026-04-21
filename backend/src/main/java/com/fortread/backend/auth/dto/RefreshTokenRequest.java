@@ -1,3 +1,12 @@
 package com.fortread.backend.auth.dto;
 
-public record RefreshTokenRequest(String refreshToken) {}
+import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+
+@Data
+@Setter
+@Getter
+public class RefreshTokenRequest{
+    String refreshToken;
+}

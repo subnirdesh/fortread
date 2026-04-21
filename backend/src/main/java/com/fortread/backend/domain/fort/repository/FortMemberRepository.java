@@ -47,4 +47,11 @@ public interface FortMemberRepository extends JpaRepository<FortMember,Long> {
     @Query("SELECT COUNT(fm) FROM FortMember fm WHERE fm.user.email = :email AND fm.isBanned = false")
     int countByUserEmailAndIsBannedFalse(@Param("email") String email);
 
+
+    @Query("SELECT COUNT(fm) FROM FortMember fm " +
+            "JOIN fm.fort f " +
+            "WHERE fm.user.id = :userId " +
+            "AND f.status = com.fortread.backend.domain.fort.enums.FortStatus.APPROVED")
+    long countApprovedJoinedForts(@Param("userId") Long userId);
+
 }
