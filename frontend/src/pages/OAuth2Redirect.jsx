@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import authService from '../services/authService';
 
-
-
 const OAuth2Redirect = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -12,7 +10,9 @@ const OAuth2Redirect = () => {
   useEffect(() => {
     const success = authService.handleOAuthCallBack(searchParams);
     if (success) {
-      navigate('/', { replace: true });
+      const user    = authService.getCurrentUser();
+      const isAdmin = authService.isAdmin?.() || user?.role === 'ADMIN';
+      navigate(isAdmin ? '/admin' : '/home', { replace: true }); // ← was '/'
     } else {
       setTimeout(() => {
         setError('Authentication failed. Please try again.');
@@ -67,7 +67,6 @@ const OAuth2Redirect = () => {
           overflow: hidden;
         }
 
-        /* Grain texture */
         .oauth-page::before {
           content: '';
           position: fixed; inset: 0;
@@ -83,7 +82,6 @@ const OAuth2Redirect = () => {
           animation: fadeUp .6s cubic-bezier(.16,1,.3,1) both;
         }
 
-        /* Logo */
         .oauth-logo {
           font-family: 'Playfair Display', serif;
           font-size: 22px;
@@ -95,7 +93,6 @@ const OAuth2Redirect = () => {
         }
         .oauth-logo span { color: var(--terra); }
 
-        /* Spinner ring */
         .spinner-wrap {
           width: 56px;
           height: 56px;
@@ -114,13 +111,11 @@ const OAuth2Redirect = () => {
           border-top-color: var(--terra);
           animation: spin .85s linear infinite;
         }
-        /* Inner book icon */
         .spinner-icon {
           position: absolute; inset: 0;
           display: flex; align-items: center; justify-content: center;
         }
 
-        /* Status text */
         .oauth-heading {
           font-family: 'Playfair Display', serif;
           font-size: 22px;
@@ -137,7 +132,6 @@ const OAuth2Redirect = () => {
           animation: pulse 1.8s ease-in-out infinite;
         }
 
-        /* Terracotta rule */
         .oauth-rule {
           width: 40px;
           height: 2px;
@@ -148,7 +142,6 @@ const OAuth2Redirect = () => {
           animation: rulerGrow .6s .3s cubic-bezier(.16,1,.3,1) both;
         }
 
-        /* Error state */
         .oauth-error-icon {
           width: 52px;
           height: 52px;
@@ -183,13 +176,11 @@ const OAuth2Redirect = () => {
 
       <div className="oauth-page">
 
-        {/* Logo */}
         <a href="/" className="oauth-logo">
           fort<span>read</span>
         </a>
 
         {error ? (
-          /* ── Error state ── */
           <div className="oauth-card">
             <div className="oauth-error-icon">
               <svg width="20" height="20" fill="none" stroke="#a04e3b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
@@ -202,13 +193,11 @@ const OAuth2Redirect = () => {
             <div className="oauth-rule" style={{ background: '#a04e3b' }} />
           </div>
         ) : (
-          /* ── Loading state ── */
           <div className="oauth-card">
             <div className="spinner-wrap">
               <div className="spinner-track" />
               <div className="spinner-fill" />
               <div className="spinner-icon">
-                {/* Tiny book glyph */}
                 <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#c0614a" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
                   <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" />

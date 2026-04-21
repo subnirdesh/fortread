@@ -220,6 +220,11 @@ const fortService = {
   platformUnbanUser: async (userId) =>
      { const r = await api.post(`/admin/users/${userId}/unban`); 
   return r.data; },
+
+  getRecommendationStats: async () => {
+  const response = api.get('/admin/recommendations/stats');
+  return response.data.data;
+},
 };
 
 export default fortService;

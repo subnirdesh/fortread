@@ -2,47 +2,137 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Save, Plus, Trash2, UserPlus, UserMinus,
-  Settings, Shield, BookOpen, Image, Loader2, Sparkles
+  Settings, Shield, BookOpen, Image, Loader2
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import fortService from '../services/fortService';
 import authService from '../services/authService';
 
+/* ── Tiny design-system primitives ───────────────────────────────────────── */
+const INK    = '#1a1612';
+const CREAM  = '#f5f0e8';
+const CREAM2 = '#ede6d6';
+const CREAM3 = '#e0d6c2';
+const TERRA  = '#c0614a';
+const MUTED  = '#7a6e62';
+const BORDER = 'rgba(26,22,18,.12)';
+
+const inputCss = (focused) => ({
+  width: '100%',
+  padding: '9px 12px',
+  fontSize: 13,
+  fontFamily: "'DM Sans', sans-serif",
+  color: INK,
+  background: '#fff',
+  border: `1px solid ${focused ? TERRA : BORDER}`,
+  borderRadius: 6,
+  outline: 'none',
+  boxShadow: focused ? `0 0 0 3px rgba(192,97,74,.1)` : 'none',
+  transition: 'border-color .2s, box-shadow .2s',
+  lineHeight: 1.5,
+});
+
+const labelCss = {
+  display: 'block',
+  fontSize: 11,
+  fontWeight: 600,
+  color: '#3d352d',
+  letterSpacing: '0.06em',
+  textTransform: 'uppercase',
+  marginBottom: 5,
+  fontFamily: "'DM Sans', sans-serif",
+};
+
+/* ── Section card ─────────────────────────────────────────────────────────── */
+function Section({ icon: Icon, title, description, children, accent = TERRA }) {
+  return (
+    <div style={{
+      background: '#fff',
+      border: `1px solid ${BORDER}`,
+      borderRadius: 10,
+      overflow: 'hidden',
+    }}>
+      {/* Terracotta top rule */}
+      <div style={{ height: 3, background: accent }} />
+      <div style={{ padding: '18px 22px 14px', borderBottom: `1px solid ${BORDER}` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Icon size={14} color={accent} />
+          <span style={{ fontSize: 13, fontWeight: 600, color: INK, fontFamily: "'DM Sans', sans-serif", letterSpacing: '-0.01em' }}>{title}</span>
+        </div>
+        {description && <p style={{ fontSize: 12, color: MUTED, margin: '4px 0 0', fontFamily: "'DM Sans', sans-serif" }}>{description}</p>}
+      </div>
+      <div style={{ padding: '18px 22px 20px' }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* ── Field wrapper ────────────────────────────────────────────────────────── */
+function Field({ label, children }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+      <label style={labelCss}>{label}</label>
+      {children}
+    </div>
+  );
+}
+
+/* ── FocusInput / FocusTextarea ───────────────────────────────────────────── */
+function FocusInput({ value, onChange, placeholder, ...rest }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <input
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={inputCss(focused)}
+      {...rest}
+    />
+  );
+}
+
+function FocusTextarea({ value, onChange, placeholder, rows = 3 }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <textarea
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      rows={rows}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={{ ...inputCss(focused), resize: 'vertical', minHeight: rows * 24 + 16 }}
+    />
+  );
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Main page
+══════════════════════════════════════════════════════════════════════════════ */
 export default function FortManagePage() {
   const { fortName } = useParams();
   const navigate = useNavigate();
 
-  const [fort, setFort] = useState(null);
+  const [fort,    setFort]    = useState(null);
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving,  setSaving]  = useState(false);
   const [appointUsername, setAppointUsername] = useState('');
   const [appointing, setAppointing] = useState(false);
 
   const [form, setForm] = useState({
-    displayName: '',
-    description: '',
-    rulesSummary: '',
-    iconUrl: '',
-    bannerUrl: '',
-    coverImageUrl: '',
-    rules: [],
+    displayName: '', description: '', rulesSummary: '',
+    iconUrl: '', bannerUrl: '', coverImageUrl: '', rules: [],
   });
 
   const currentUser = authService.getCurrentUser();
 
-  useEffect(() => {
-    loadFort();
-  }, [fortName]);
+  useEffect(() => { loadFort(); }, [fortName]);
 
   async function loadFort() {
     setLoading(true);
@@ -51,18 +141,17 @@ export default function FortManagePage() {
       const f = res.data;
       setFort(f);
       setForm({
-        displayName: f.displayName || '',
-        description: f.description || '',
-        rulesSummary: f.rulesSummary || '',
-        iconUrl: f.iconUrl || '',
-        bannerUrl: f.bannerUrl || '',
-        coverImageUrl: f.coverImageUrl || '',
-        rules: f.rules || [],
+        displayName:   f.displayName   || '',
+        description:   f.description   || '',
+        rulesSummary:  f.rulesSummary  || '',
+        iconUrl:       f.iconUrl        || '',
+        bannerUrl:     f.bannerUrl      || '',
+        coverImageUrl: f.coverImageUrl  || '',
+        rules:         f.rules          || [],
       });
-
       const membersRes = await fortService.getFortMembers(fortName, { size: 100 });
       setMembers(membersRes.data?.content || membersRes.data || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load fort');
       navigate('/my-forts');
     } finally {
@@ -111,242 +200,274 @@ export default function FortManagePage() {
     }
   }
 
-  function addRule() {
-    setForm(f => ({ ...f, rules: [...f.rules, { title: '', description: '', ruleNumber: f.rules.length + 1 }] }));
-  }
-
-  function updateRule(i, field, value) {
-    setForm(f => {
-      const rules = [...f.rules];
-      rules[i] = { ...rules[i], [field]: value };
-      return { ...f, rules };
-    });
-  }
-
-  function removeRule(i) {
-    setForm(f => ({ ...f, rules: f.rules.filter((_, idx) => idx !== i) }));
-  }
+  const setField = (key, val) => setForm(f => ({ ...f, [key]: val }));
+  const addRule  = () => setForm(f => ({ ...f, rules: [...f.rules, { title: '', description: '', ruleNumber: f.rules.length + 1 }] }));
+  const updateRule = (i, field, value) => setForm(f => { const rules = [...f.rules]; rules[i] = { ...rules[i], [field]: value }; return { ...f, rules }; });
+  const removeRule = (i) => setForm(f => ({ ...f, rules: f.rules.filter((_, idx) => idx !== i) }));
 
   const moderators = members.filter(m => m.role === 'MODERATOR');
-  const isCreator = fort?.creatorId === members.find(m => m.email === currentUser?.email)?.userId;
 
+  /* ── Loading skeleton ── */
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col bg-white">
+      <div style={{ minHeight: '100vh', background: CREAM, display: 'flex', flexDirection: 'column' }}>
         <Header />
-        <div className="flex-1 px-4 py-8 max-w-4xl mx-auto w-full space-y-4">
-          <Skeleton className="h-10 w-1/3" />
-          <Skeleton className="h-64 w-full" />
-          <Skeleton className="h-48 w-full" />
+        <div style={{ flex: 1, maxWidth: 780, margin: '0 auto', padding: '80px 24px 40px', width: '100%' }}>
+          {[140, 110, 200, 160].map((h, i) => (
+            <div key={i} style={{ height: h, background: CREAM2, borderRadius: 10, marginBottom: 16, animation: 'sk 1.4s ease-in-out infinite' }} />
+          ))}
         </div>
+        <style>{`@keyframes sk { 0%,100%{opacity:1} 50%{opacity:.45} }`}</style>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-white overflow-hidden">
-      <Header />
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-indigo-50/50 via-purple-50/30 to-pink-50/50 px-4 py-8 sm:px-6 lg:px-8">
-          <div className="pointer-events-none absolute inset-0">
-            <div className="absolute -top-40 right-[-10%] h-[400px] w-[400px] rounded-full bg-gradient-to-br from-indigo-400/10 via-purple-400/10 to-pink-400/10 blur-3xl" />
-          </div>
-          <div className="relative z-10 mx-auto max-w-4xl">
-            <Button onClick={() => navigate(`/forts/${fortName}`)} variant="ghost"
-              className="mb-4 gap-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-semibold rounded-lg">
-              <ArrowLeft className="h-4 w-4" /> Back to Fort
-            </Button>
-            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-indigo-200/50 bg-indigo-50/50 px-4 py-1.5 text-xs font-medium text-indigo-700">
-              <Sparkles className="h-3 w-3 text-indigo-500" /> Fort Management
-            </div>
-            <h1 className="text-4xl font-bold tracking-tight text-gray-900">
-              <span className="block">Manage</span>
-              <span className="block bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
-                {fort?.displayName}
-              </span>
-            </h1>
-          </div>
-        </section>
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap');
+        *, *::before, *::after { box-sizing: border-box; }
+        body { background: ${CREAM}; font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
 
-        <section className="px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-4xl space-y-6">
+        .fmp-btn-ghost {
+          display: inline-flex; align-items: center; gap: 6px;
+          padding: 7px 14px; font-size: 13px; font-weight: 400;
+          color: ${MUTED}; background: none; border: 1px solid ${BORDER};
+          border-radius: 6px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+          transition: color .2s, border-color .2s, background .2s;
+        }
+        .fmp-btn-ghost:hover { color: ${INK}; border-color: rgba(26,22,18,.28); background: rgba(26,22,18,.03); }
+
+        .fmp-btn-primary {
+          display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+          padding: 10px 22px; font-size: 13px; font-weight: 500;
+          color: #fff; background: ${INK}; border: none;
+          border-radius: 6px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+          position: relative; overflow: hidden;
+          transition: background .2s, transform .15s;
+        }
+        .fmp-btn-primary::after {
+          content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+          background: ${TERRA}; transform: scaleX(0); transform-origin: left; transition: transform .25s;
+        }
+        .fmp-btn-primary:hover:not(:disabled) { background: #2a2520; transform: translateY(-1px); }
+        .fmp-btn-primary:hover:not(:disabled)::after { transform: scaleX(1); }
+        .fmp-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+        .fmp-btn-danger {
+          display: inline-flex; align-items: center; gap: 5px;
+          padding: 6px 12px; font-size: 12px; font-weight: 400;
+          color: ${TERRA}; background: none; border: 1px solid rgba(192,97,74,.25);
+          border-radius: 5px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+          transition: background .15s, border-color .15s;
+        }
+        .fmp-btn-danger:hover { background: rgba(192,97,74,.07); border-color: rgba(192,97,74,.5); }
+
+        .fmp-btn-sm {
+          display: inline-flex; align-items: center; gap: 5px;
+          padding: 7px 14px; font-size: 12px; font-weight: 500;
+          color: #fff; background: ${TERRA}; border: none;
+          border-radius: 5px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+          transition: background .2s;
+        }
+        .fmp-btn-sm:hover:not(:disabled) { background: #a04e3b; }
+        .fmp-btn-sm:disabled { opacity: .5; cursor: not-allowed; }
+
+        .fmp-rule-row {
+          display: flex; align-items: flex-start; gap: 10px;
+          padding: 12px 14px; background: ${CREAM}; border: 1px solid ${BORDER};
+          border-radius: 7px;
+        }
+        .fmp-rule-num {
+          width: 24px; height: 24px; border-radius: 50%; background: ${INK};
+          display: flex; align-items: center; justify-content: center;
+          font-size: 11px; font-weight: 700; color: #fff; flex-shrink: 0; margin-top: 2px;
+        }
+        .fmp-mod-row {
+          display: flex; align-items: center; justify-content: space-between;
+          padding: 10px 14px; background: ${CREAM}; border: 1px solid ${BORDER};
+          border-radius: 7px;
+        }
+        .fmp-mod-avatar {
+          width: 30px; height: 30px; border-radius: 50%; background: ${TERRA};
+          display: flex; align-items: center; justify-content: center;
+          font-family: 'Playfair Display', serif; font-size: 13px; font-weight: 700; color: #fff;
+          flex-shrink: 0;
+        }
+        .fmp-badge {
+          display: inline-flex; align-items: center;
+          padding: 2px 8px; border-radius: 20px;
+          font-size: 10px; font-weight: 500; letter-spacing: 0.05em;
+          background: rgba(192,97,74,.1); color: ${TERRA};
+          border: 1px solid rgba(192,97,74,.2);
+          font-family: 'DM Sans', sans-serif;
+        }
+        .fmp-empty {
+          text-align: center; padding: 24px 0;
+          font-size: 13px; color: ${MUTED}; font-style: italic;
+          font-family: 'DM Sans', sans-serif;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spin { animation: spin .8s linear infinite; }
+      `}</style>
+
+      <div style={{ minHeight: '100vh', background: CREAM, display: 'flex', flexDirection: 'column' }}>
+        <Header />
+
+        <main style={{ flex: 1, paddingTop: 68 }}>
+
+          {/* ── Page header ── */}
+          <div style={{ background: INK, padding: '32px 0 28px', position: 'relative', overflow: 'hidden' }}>
+            <span style={{
+              position: 'absolute', top: -20, right: 40,
+              fontFamily: "'Playfair Display', serif", fontSize: 160, fontWeight: 900,
+              color: 'rgba(255,255,255,.03)', lineHeight: 1, pointerEvents: 'none', userSelect: 'none',
+            }}>⚙</span>
+            <div style={{ maxWidth: 780, margin: '0 auto', padding: '0 24px' }}>
+              <button className="fmp-btn-ghost" style={{ color: 'rgba(245,240,232,.5)', borderColor: 'rgba(255,255,255,.12)', marginBottom: 18 }}
+                onClick={() => navigate(`/forts/${fortName}`)}>
+                <ArrowLeft size={13} /> Back to fort
+              </button>
+              <p style={{ fontSize: 10, fontWeight: 500, letterSpacing: '0.14em', textTransform: 'uppercase', color: TERRA, margin: '0 0 8px', fontFamily: "'DM Sans', sans-serif" }}>
+                Fort management
+              </p>
+              <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: 28, fontWeight: 900, color: '#f5f0e8', margin: 0, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+                {fort?.displayName}
+              </h1>
+            </div>
+          </div>
+
+          {/* ── Content ── */}
+          <div style={{ maxWidth: 780, margin: '0 auto', padding: '32px 24px 60px', display: 'flex', flexDirection: 'column', gap: 16 }}>
 
             {/* Basic Info */}
-            <Card className="border border-indigo-100 bg-white/90 shadow-sm overflow-hidden">
-              <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                  <Settings className="h-4 w-4 text-indigo-500" /> Basic Info
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label className="text-sm font-semibold text-gray-700">Display Name</Label>
-                  <Input value={form.displayName}
-                    onChange={e => setForm(f => ({ ...f, displayName: e.target.value }))}
-                    className="mt-1.5 rounded-xl border-2 border-indigo-200 focus:border-indigo-400 text-gray-900 bg-white" />
-                </div>
-                <div>
-                  <Label className="text-sm font-semibold text-gray-700">Description</Label>
-                  <Textarea value={form.description}
-                    onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                    rows={3}
-                    className="mt-1.5 rounded-xl border-2 border-indigo-200 focus:border-indigo-400 text-gray-900 bg-white resize-none" />
-                </div>
-                <div>
-                  <Label className="text-sm font-semibold text-gray-700">Rules Summary <span className="text-gray-400 font-normal">(shown on fort header)</span></Label>
-                  <Textarea value={form.rulesSummary}
-                    onChange={e => setForm(f => ({ ...f, rulesSummary: e.target.value }))}
-                    rows={2}
-                    placeholder="Brief rules shown to all visitors..."
-                    className="mt-1.5 rounded-xl border-2 border-indigo-200 focus:border-indigo-400 text-gray-900 bg-white resize-none" />
-                </div>
-              </CardContent>
-            </Card>
+            <Section icon={Settings} title="Basic Info">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <Field label="Display Name">
+                  <FocusInput value={form.displayName} onChange={e => setField('displayName', e.target.value)} placeholder="My Reading Fort" />
+                </Field>
+                <Field label="Description">
+                  <FocusTextarea value={form.description} onChange={e => setField('description', e.target.value)} placeholder="What is this fort about?" rows={3} />
+                </Field>
+                <Field label={<>Rules Summary <span style={{ color: MUTED, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(shown on fort header)</span></>}>
+                  <FocusTextarea value={form.rulesSummary} onChange={e => setField('rulesSummary', e.target.value)} placeholder="Brief rules shown to all visitors…" rows={2} />
+                </Field>
+              </div>
+            </Section>
 
             {/* Images */}
-            <Card className="border border-indigo-100 bg-white/90 shadow-sm overflow-hidden">
-              <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                  <Image className="h-4 w-4 text-indigo-500" /> Images
-                </CardTitle>
-                <CardDescription>Paste image URLs (file upload coming in Phase 4)</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
+            <Section icon={Image} title="Images" description="Paste image URLs — file upload coming soon">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {[
-                  { key: 'iconUrl', label: 'Icon URL', placeholder: 'https://...' },
-                  { key: 'bannerUrl', label: 'Banner URL', placeholder: 'https://...' },
-                  { key: 'coverImageUrl', label: 'Cover Image URL', placeholder: 'https://...' },
-                ].map(({ key, label, placeholder }) => (
-                  <div key={key}>
-                    <Label className="text-sm font-semibold text-gray-700">{label}</Label>
-                    <Input
-                      value={form[key]}
-                      onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-                      placeholder={placeholder}
-                      className="mt-1.5 rounded-xl border-2 border-indigo-200 focus:border-indigo-400 text-gray-900 bg-white placeholder:text-gray-400"
-                    />
-                  </div>
+                  { key: 'iconUrl',       label: 'Icon URL'         },
+                  { key: 'bannerUrl',     label: 'Banner URL'       },
+                  { key: 'coverImageUrl', label: 'Cover Image URL'  },
+                ].map(({ key, label }) => (
+                  <Field key={key} label={label}>
+                    <FocusInput value={form[key]} onChange={e => setField(key, e.target.value)} placeholder="https://…" />
+                  </Field>
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </Section>
 
             {/* Fort Rules */}
-            <Card className="border border-indigo-100 bg-white/90 shadow-sm overflow-hidden">
-              <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2 text-base bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                    <BookOpen className="h-4 w-4 text-indigo-500" /> Fort Rules
-                  </CardTitle>
-                  <Button onClick={addRule} size="sm" variant="outline"
-                    className="h-8 gap-1.5 text-xs border-indigo-200 text-indigo-600 hover:bg-indigo-50">
-                    <Plus className="h-3.5 w-3.5" /> Add Rule
-                  </Button>
+            <Section
+              icon={BookOpen}
+              title="Fort Rules"
+              description={
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span>Guide your community with clear expectations</span>
+                  <button className="fmp-btn-sm" onClick={addRule} style={{ padding: '5px 12px', fontSize: 11 }}>
+                    <Plus size={11} /> Add rule
+                  </button>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
+              }
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {form.rules.length === 0 && (
-                  <p className="text-sm text-gray-400 text-center py-4">No rules yet — add some to guide your community</p>
+                  <p className="fmp-empty">No rules yet — add some to guide your community</p>
                 )}
                 {form.rules.map((rule, i) => (
-                  <div key={i} className="flex gap-3 p-3 rounded-xl bg-indigo-50/50 border border-indigo-100">
-                    <div className="flex-shrink-0 w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold">
-                      {i + 1}
+                  <div key={i} className="fmp-rule-row">
+                    <div className="fmp-rule-num">{i + 1}</div>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      <FocusInput value={rule.title} onChange={e => updateRule(i, 'title', e.target.value)} placeholder="Rule title…" />
+                      <FocusInput value={rule.description || ''} onChange={e => updateRule(i, 'description', e.target.value)} placeholder="Description (optional)…" />
                     </div>
-                    <div className="flex-1 space-y-2">
-                      <Input
-                        value={rule.title}
-                        onChange={e => updateRule(i, 'title', e.target.value)}
-                        placeholder="Rule title..."
-                        className="h-8 text-sm rounded-lg border-indigo-200 text-gray-900 bg-white"
-                      />
-                      <Input
-                        value={rule.description || ''}
-                        onChange={e => updateRule(i, 'description', e.target.value)}
-                        placeholder="Description (optional)..."
-                        className="h-8 text-sm rounded-lg border-indigo-200 text-gray-900 bg-white placeholder:text-gray-400"
-                      />
-                    </div>
-                    <button onClick={() => removeRule(i)}
-                      className="flex-shrink-0 p-1.5 text-gray-400 hover:text-red-500 transition-colors">
-                      <Trash2 className="h-4 w-4" />
+                    <button onClick={() => removeRule(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', color: MUTED, transition: 'color .15s', flexShrink: 0 }}
+                      onMouseEnter={e => e.currentTarget.style.color = TERRA}
+                      onMouseLeave={e => e.currentTarget.style.color = MUTED}>
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </Section>
 
             {/* Moderators */}
-            <Card className="border border-indigo-100 bg-white/90 shadow-sm overflow-hidden">
-              <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                  <Shield className="h-4 w-4 text-indigo-500" /> Moderators
-                </CardTitle>
-                <CardDescription>Moderators can manage reports, remove content, and issue strikes</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
+            <Section icon={Shield} title="Moderators" description="Moderators can manage reports, remove content, and issue strikes">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {/* Appoint */}
-                <div className="flex gap-2">
-                  <Input
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <FocusInput
                     value={appointUsername}
                     onChange={e => setAppointUsername(e.target.value)}
-                    placeholder="Username to appoint..."
-                    className="rounded-xl border-2 border-indigo-200 text-gray-900 bg-white placeholder:text-gray-400"
+                    placeholder="Username to appoint…"
                     onKeyDown={e => e.key === 'Enter' && handleAppoint()}
                   />
-                  <Button onClick={handleAppoint} disabled={appointing || !appointUsername.trim()}
-                    className="gap-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-lg hover:scale-105 transition-all duration-300">
-                    {appointing ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
-                    Appoint
-                  </Button>
+                  <button className="fmp-btn-sm" onClick={handleAppoint}
+                    disabled={appointing || !appointUsername.trim()}
+                    style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                    {appointing
+                      ? <Loader2 size={13} className="spin" />
+                      : <><UserPlus size={13} /> Appoint</>}
+                  </button>
                 </div>
 
-                {/* Current mods */}
+                {/* Mod list */}
                 {moderators.length === 0 ? (
-                  <p className="text-sm text-gray-400 text-center py-3">No moderators yet</p>
+                  <p className="fmp-empty">No moderators yet</p>
                 ) : (
-                  <div className="space-y-2">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                     {moderators.map(mod => (
-                      <div key={mod.userId} className="flex items-center justify-between px-4 py-3 rounded-xl bg-indigo-50/50 border border-indigo-100">
-                        <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-sm font-bold">
-                            {(mod.userName || 'M').charAt(0).toUpperCase()}
-                          </div>
+                      <div key={mod.userId} className="fmp-mod-row">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div className="fmp-mod-avatar">{(mod.userName || 'M').charAt(0).toUpperCase()}</div>
                           <div>
-                            <p className="text-sm font-semibold text-gray-800">{mod.userName}</p>
-                            <Badge variant="outline" className="text-xs border-purple-200 text-purple-700 bg-purple-50">Moderator</Badge>
+                            <p style={{ fontSize: 13, fontWeight: 500, color: INK, margin: '0 0 3px', fontFamily: "'DM Sans', sans-serif" }}>{mod.userName}</p>
+                            <span className="fmp-badge">Moderator</span>
                           </div>
                         </div>
-                        <Button size="sm" variant="outline" onClick={() => handleRemoveMod(mod.userId, mod.userName)}
-                          className="h-8 gap-1.5 text-xs border-red-200 text-red-500 hover:bg-red-50">
-                          <UserMinus className="h-3.5 w-3.5" /> Remove
-                        </Button>
+                        <button className="fmp-btn-danger" onClick={() => handleRemoveMod(mod.userId, mod.userName)}>
+                          <UserMinus size={12} /> Remove
+                        </button>
                       </div>
                     ))}
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </Section>
 
-            {/* Save */}
-            <div className="flex gap-3 pb-8">
-              <Button variant="outline" onClick={() => navigate(`/forts/${fortName}`)}
-                className="flex-1 h-12 rounded-xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50">
+            {/* Save / Cancel */}
+            <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
+              <button className="fmp-btn-ghost" style={{ flex: 1, justifyContent: 'center' }}
+                onClick={() => navigate(`/forts/${fortName}`)}>
                 Cancel
-              </Button>
-              <Button onClick={handleSave} disabled={saving}
-                className="flex-1 h-12 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white font-semibold hover:shadow-xl hover:scale-105 transition-all duration-300">
-                {saving ? <><Loader2 className="h-5 w-5 animate-spin mr-2" />Saving...</> : <><Save className="h-5 w-5 mr-2" />Save Changes</>}
-              </Button>
+              </button>
+              <button className="fmp-btn-primary" style={{ flex: 2 }}
+                onClick={handleSave} disabled={saving}>
+                {saving
+                  ? <><Loader2 size={14} className="spin" /> Saving…</>
+                  : <><Save size={14} /> Save changes</>}
+              </button>
             </div>
+
           </div>
-        </section>
-      </main>
-      <Footer />
-    </div>
+        </main>
+
+        <Footer />
+      </div>
+    </>
   );
 }

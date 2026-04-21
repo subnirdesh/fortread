@@ -22,7 +22,6 @@ import AdminDashboardPage from './pages/AdminDashboardPage';
 import ReadingProgressPage from './pages/ReadingProgressPage';
 import HomePage from './pages/HomePage';
 
-
 import { Toaster } from '@/components/ui/sonner';
 
 const ProtectedRoute = ({ children }) => {
@@ -33,8 +32,16 @@ const ProtectedRoute = ({ children }) => {
 const AdminRoute = ({ children }) => {
   if (!authService.isAuthenticated()) return <Navigate to="/login" replace />;
   const roles = authService.getRoles?.() ?? [];
-  if (!roles.includes('ROLE_ADMIN')) return <Navigate to="/" replace />;
+  if (!roles.includes('ROLE_ADMIN')) return <Navigate to="/home" replace />;
   return children;
+};
+
+// Sends logged-in users to /home, guests to the Landing page
+const RootRoute = () => {
+  if (!authService.isAuthenticated()) return <Landing />;
+  const roles = authService.getRoles?.() ?? [];
+  if (roles.includes('ROLE_ADMIN')) return <Navigate to="/admin/dashboard" replace />;
+  return <Navigate to="/home" replace />;
 };
 
 function App() {
@@ -42,7 +49,9 @@ function App() {
     <BrowserRouter>
       <Toaster />
       <Routes>
-        <Route path="/" element={<Landing />} />
+        {/* Root — smart redirect based on auth state */}
+        <Route path="/" element={<RootRoute />} />
+
         <Route path="/login" element={<Login />} />
         <Route path="/oauth2/redirect" element={<OAuth2Redirect />} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
@@ -50,15 +59,14 @@ function App() {
         {/* Home */}
         <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
 
-
         {/* Books */}
         <Route path="/books/search" element={<BookSearch />} />
         <Route path="/books/:googleBooksId" element={<ProtectedRoute><BookDetail /></ProtectedRoute>} />
-        <Route path="/discover" element={<ProtectedRoute> <DiscoverPage /> </ProtectedRoute>} />
+        <Route path="/discover" element={<ProtectedRoute><DiscoverPage /></ProtectedRoute>} />
 
         {/* Library */}
-      <Route path="/library" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
-      <Route path="/progress" element={<ProtectedRoute><ReadingProgressPage /></ProtectedRoute>} />
+        <Route path="/library" element={<ProtectedRoute><LibraryPage /></ProtectedRoute>} />
+        <Route path="/progress" element={<ProtectedRoute><ReadingProgressPage /></ProtectedRoute>} />
 
         {/* IMPORTANT: /forts/posts/:postId MUST come before /forts/:fortName */}
         <Route path="/forts/posts/:postId" element={<PostDetailPage />} />
@@ -67,6 +75,7 @@ function App() {
         <Route path="/forts" element={<FortsPage />} />
         <Route path="/forts/:fortName" element={<FortDetailPage />} />
         <Route path="/forts/:fortName/new-post" element={<ProtectedRoute><CreatePostPage /></ProtectedRoute>} />
+        <Route path="/forts/:fortName/edit-post/:postId" element={<ProtectedRoute><CreatePostPage /></ProtectedRoute>} />
         <Route path="/forts/:fortName/manage" element={<ProtectedRoute><FortManagePage /></ProtectedRoute>} />
         <Route path="/forts/:fortName/mod" element={<ProtectedRoute><ModDashboardPage /></ProtectedRoute>} />
 
@@ -74,16 +83,15 @@ function App() {
         <Route path="/my-forts" element={<ProtectedRoute><MyFortsPage /></ProtectedRoute>} />
 
         {/* Admin */}
+        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="/admin/dashboard"       element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
         <Route path="/admin/forts"           element={<AdminRoute><AdminFortsPage /></AdminRoute>} />
         <Route path="/admin/recommendations" element={<AdminRoute><AdminRecommendationPage /></AdminRoute>} />
-        <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
-          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
- 
 
         {/* Fallback */}
         <Route path="*" element={
           authService.isAuthenticated()
-            ? <Navigate to="/library" replace />
+            ? <Navigate to="/home" replace />
             : <Navigate to="/login" replace />
         } />
       </Routes>

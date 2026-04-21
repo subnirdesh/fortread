@@ -10,12 +10,6 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import fortService from '../services/fortService';
 
-/* ═══════════════════════════════════════════════
-   fortread — ModDashboardPage
-   Design language: ink / cream / terracotta
-   Fonts: Playfair Display + DM Sans
-════════════════════════════════════════════════ */
-
 function timeAgo(date) {
   const s = Math.floor((Date.now() - new Date(date)) / 1000);
   const intervals = { y: 31536000, mo: 2592000, d: 86400, h: 3600, m: 60 };
@@ -48,13 +42,11 @@ const ACTION_COLORS = {
   APPOINT_MODERATOR: '#7c5cbf', REMOVE_MODERATOR: '#7a6e62',
 };
 
-/* ── Shared helpers ─────────────────────────── */
-const pill = (color, bg, extra = {}) => ({
-  display: 'inline-block', padding: '3px 10px', borderRadius: 20,
-  fontSize: 11, fontWeight: 600, letterSpacing: '0.04em',
+const pill = (color, bg) => ({
+  display: 'inline-block', padding: '2px 9px', borderRadius: 20,
+  fontSize: 11, fontWeight: 500, letterSpacing: '0.03em',
   color, background: bg, border: `1px solid ${color}28`,
   fontFamily: "'DM Sans', sans-serif",
-  ...extra,
 });
 
 const inputBase = (focused, name) => ({
@@ -66,14 +58,12 @@ const inputBase = (focused, name) => ({
   transition: 'border-color .2s, box-shadow .2s',
 });
 
-/* ── Skeleton ────────────────────────────────── */
+/* ── Skeleton ── */
 function Skeleton({ h = 80 }) {
-  return (
-    <div style={{ height: h, borderRadius: 8, background: 'rgba(26,22,18,.06)', animation: 'pulse 1.4s ease-in-out infinite' }} />
-  );
+  return <div style={{ height: h, borderRadius: 8, background: 'rgba(26,22,18,.06)', animation: 'pulse 1.4s ease-in-out infinite' }} />;
 }
 
-/* ── Resolve Modal ───────────────────────────── */
+/* ── Resolve Modal ── */
 function ResolveModal({ report, onConfirm, onCancel }) {
   const [status,     setStatus]     = useState('RESOLVED');
   const [note,       setNote]       = useState('');
@@ -91,20 +81,19 @@ function ResolveModal({ report, onConfirm, onCancel }) {
       <div style={{ position: 'absolute', inset: 0, background: 'rgba(26,22,18,.55)', backdropFilter: 'blur(4px)' }} onClick={onCancel} />
       <div style={{
         position: 'relative', width: '100%', maxWidth: 460,
-        background: '#f5f0e8', borderRadius: 12, overflow: 'hidden',
+        background: '#f5f0e8', borderRadius: 10, overflow: 'hidden',
         border: '1px solid rgba(26,22,18,.12)',
         boxShadow: '0 24px 80px rgba(26,22,18,.2)',
         fontFamily: "'DM Sans', sans-serif",
         animation: 'modalIn .2s ease',
       }}>
-        {/* Header */}
-        <div style={{ background: '#1a1612', padding: '20px 24px 18px', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
+        <div style={{ background: '#1a1612', padding: '18px 22px', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, fontWeight: 700, color: '#f5f0e8', margin: 0 }}>
+              <p style={{ fontSize: 14, fontWeight: 600, color: '#f5f0e8', margin: 0, fontFamily: "'DM Sans', sans-serif" }}>
                 Resolve report
               </p>
-              <p style={{ fontSize: 11, color: 'rgba(245,240,232,.4)', margin: '3px 0 0', fontStyle: 'italic' }}>
+              <p style={{ fontSize: 11, color: 'rgba(245,240,232,.4)', margin: '3px 0 0' }}>
                 #{report.id} — {REASON_LABELS[report.reason] || report.reason}
               </p>
             </div>
@@ -113,17 +102,14 @@ function ResolveModal({ report, onConfirm, onCancel }) {
             </button>
           </div>
         </div>
-
-        {/* Body */}
-        <div style={{ padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Status picker */}
+        <div style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', gap: 8 }}>
             {[
-              { key: 'RESOLVED',  label: '✓ Resolve', color: '#3a7a4a', bg: 'rgba(58,122,74,.1)'  },
-              { key: 'DISMISSED', label: '✕ Dismiss', color: '#7a6e62', bg: 'rgba(122,110,98,.1)' },
+              { key: 'RESOLVED',  label: 'Resolve', color: '#3a7a4a', bg: 'rgba(58,122,74,.1)'  },
+              { key: 'DISMISSED', label: 'Dismiss', color: '#7a6e62', bg: 'rgba(122,110,98,.1)' },
             ].map(s => (
               <button key={s.key} onClick={() => setStatus(s.key)} style={{
-                flex: 1, padding: '10px', fontSize: 13, fontWeight: 500,
+                flex: 1, padding: '9px', fontSize: 13, fontWeight: 500,
                 color: status === s.key ? '#f5f0e8' : s.color,
                 background: status === s.key ? '#1a1612' : s.bg,
                 border: `1px solid ${status === s.key ? '#1a1612' : s.color + '40'}`,
@@ -132,10 +118,8 @@ function ResolveModal({ report, onConfirm, onCancel }) {
               }}>{s.label}</button>
             ))}
           </div>
-
-          {/* Note */}
           <div>
-            <label style={{ fontSize: 11, fontWeight: 500, color: '#7a6e62', letterSpacing: '0.06em', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>
+            <label style={{ fontSize: 11, fontWeight: 600, color: '#7a6e62', letterSpacing: '0.06em', textTransform: 'uppercase', display: 'block', marginBottom: 6 }}>
               Resolution note (optional)
             </label>
             <textarea value={note} onChange={e => setNote(e.target.value)}
@@ -144,14 +128,12 @@ function ResolveModal({ report, onConfirm, onCancel }) {
               style={{ ...inputBase(focused, 'note'), resize: 'none' }}
             />
           </div>
-
-          {/* Actions */}
           <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={onCancel} style={{ flex: 1, padding: '11px', fontSize: 13, color: '#7a6e62', background: '#fff', border: '1px solid rgba(26,22,18,.15)', borderRadius: 6, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif" }}>
+            <button onClick={onCancel} style={{ flex: 1, padding: '10px', fontSize: 13, color: '#7a6e62', background: '#fff', border: '1px solid rgba(26,22,18,.15)', borderRadius: 6, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif" }}>
               Cancel
             </button>
             <button onClick={handleConfirm} disabled={submitting} style={{
-              flex: 1, padding: '11px', fontSize: 13, fontWeight: 500,
+              flex: 1, padding: '10px', fontSize: 13, fontWeight: 500,
               color: '#f5f0e8', background: submitting ? '#c0b8b0' : '#1a1612',
               border: 'none', borderRadius: 6, cursor: submitting ? 'not-allowed' : 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
@@ -169,7 +151,7 @@ function ResolveModal({ report, onConfirm, onCancel }) {
   );
 }
 
-/* ── Tab bar ─────────────────────────────────── */
+/* ── Tab bar ── */
 function TabBar({ tabs, active, onChange }) {
   return (
     <div style={{ display: 'flex', gap: 6, marginBottom: 24, overflowX: 'auto', paddingBottom: 2 }}>
@@ -194,7 +176,7 @@ function TabBar({ tabs, active, onChange }) {
             {label}
             {badge > 0 && (
               <span style={{
-                fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 20,
+                fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 20,
                 background: isActive ? 'rgba(192,97,74,.3)' : 'rgba(192,97,74,.12)',
                 color: isActive ? '#f5f0e8' : '#c0614a',
               }}>{badge}</span>
@@ -206,7 +188,7 @@ function TabBar({ tabs, active, onChange }) {
   );
 }
 
-/* ── Status sub-tabs ─────────────────────────── */
+/* ── Status sub-tabs ── */
 function StatusTabs({ statuses, active, onChange }) {
   return (
     <div style={{ display: 'flex', gap: 6, marginBottom: 20, flexWrap: 'wrap' }}>
@@ -215,8 +197,8 @@ function StatusTabs({ statuses, active, onChange }) {
         const isActive = active === s;
         return (
           <button key={s} onClick={() => onChange(s)} style={{
-            padding: '5px 14px', borderRadius: 20, fontSize: 11, fontWeight: 600,
-            letterSpacing: '0.05em',
+            padding: '5px 14px', borderRadius: 20, fontSize: 11, fontWeight: 500,
+            letterSpacing: '0.04em',
             color: isActive ? m.color : '#7a6e62',
             background: isActive ? m.bg : '#fff',
             border: `1px solid ${isActive ? m.color + '40' : 'rgba(26,22,18,.12)'}`,
@@ -230,18 +212,18 @@ function StatusTabs({ statuses, active, onChange }) {
   );
 }
 
-/* ── Pagination ──────────────────────────────── */
+/* ── Pagination ── */
 function Pagination({ page, totalPages, onPrev, onNext }) {
   if (totalPages <= 1) return null;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 28, fontFamily: "'DM Sans', sans-serif" }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 28 }}>
       <button onClick={onPrev} disabled={page === 0} style={{
         display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px',
         fontSize: 13, color: page === 0 ? '#c0b8b0' : '#1a1612',
         background: '#fff', border: '1px solid rgba(26,22,18,.12)', borderRadius: 5,
         cursor: page === 0 ? 'not-allowed' : 'pointer', fontFamily: "'DM Sans', sans-serif",
       }}><ChevronLeft size={13} /> Prev</button>
-      <span style={{ fontSize: 12, color: '#7a6e62' }}>Page {page + 1} of {totalPages}</span>
+      <span style={{ fontSize: 12, color: '#7a6e62', fontFamily: "'DM Sans', sans-serif" }}>Page {page + 1} of {totalPages}</span>
       <button onClick={onNext} disabled={page + 1 >= totalPages} style={{
         display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px',
         fontSize: 13, color: page + 1 >= totalPages ? '#c0b8b0' : '#1a1612',
@@ -252,29 +234,29 @@ function Pagination({ page, totalPages, onPrev, onNext }) {
   );
 }
 
-/* ── Empty state ─────────────────────────────── */
+/* ── Empty state ── */
 function Empty({ icon: Icon, heading, sub }) {
   return (
-    <div style={{ padding: '64px 20px', textAlign: 'center' }}>
-      <div style={{ width: 52, height: 52, borderRadius: 10, background: '#1a1612', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
-        <Icon size={22} color='#c0614a' />
+    <div style={{ padding: '56px 20px', textAlign: 'center' }}>
+      <div style={{ width: 44, height: 44, borderRadius: 8, background: '#1a1612', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
+        <Icon size={18} color='#c0614a' />
       </div>
-      <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, fontWeight: 700, color: '#1a1612', margin: '0 0 5px' }}>{heading}</p>
-      {sub && <p style={{ fontSize: 13, color: '#7a6e62', margin: 0, fontWeight: 300 }}>{sub}</p>}
+      <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 15, fontWeight: 600, color: '#1a1612', margin: '0 0 5px' }}>{heading}</p>
+      {sub && <p style={{ fontSize: 13, color: '#7a6e62', margin: 0, fontWeight: 400 }}>{sub}</p>}
     </div>
   );
 }
 
-/* ── Stat card ───────────────────────────────── */
+/* ── Stat card ── */
 function StatCard({ label, value, accent }) {
   return (
     <div style={{
       background: '#fff', border: '1px solid rgba(26,22,18,.08)',
-      borderRadius: 8, padding: '14px 20px',
+      borderRadius: 8, padding: '14px 18px',
       borderLeft: `3px solid ${accent || '#c0614a'}`,
     }}>
-      <p style={{ fontFamily: "'Playfair Display', serif", fontSize: 26, fontWeight: 700, color: '#1a1612', margin: '0 0 3px', letterSpacing: '-0.02em' }}>{value ?? '—'}</p>
-      <p style={{ fontSize: 10, color: '#7a6e62', margin: 0, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 500 }}>{label}</p>
+      <p style={{ fontSize: 24, fontWeight: 700, color: '#1a1612', margin: '0 0 3px', letterSpacing: '-0.02em', fontFamily: "'DM Sans', sans-serif" }}>{value ?? '—'}</p>
+      <p style={{ fontSize: 10, color: '#7a6e62', margin: 0, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 600, fontFamily: "'DM Sans', sans-serif" }}>{label}</p>
     </div>
   );
 }
@@ -345,17 +327,16 @@ export default function ModDashboardPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        :root { --ink:#1a1612;--cream:#f5f0e8;--cream2:#ede6d6;--terra:#c0614a;--muted:#7a6e62;--bdr:rgba(26,22,18,.1); }
-        body { background: var(--cream); font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; color: var(--ink); }
+        body { background: #f5f0e8; font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; color: #1a1612; }
         @keyframes spin    { to { transform: rotate(360deg); } }
-        @keyframes modalIn { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:scale(1); } }
+        @keyframes modalIn { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:scale(1); } }
         @keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:.5} }
-        @keyframes fadeUp  { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
         .mod-stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
-        @media(max-width:900px)  { .mod-stats-grid{grid-template-columns:repeat(2,1fr)} }
-        @media(max-width:540px)  { .mod-stats-grid{grid-template-columns:1fr 1fr} }
+        @media(max-width:900px) { .mod-stats-grid{grid-template-columns:repeat(2,1fr)} }
+        @media(max-width:540px) { .mod-stats-grid{grid-template-columns:1fr 1fr} }
+        @media(max-width:768px) { .mod-hero-pad { padding: 24px 20px 28px !important; } .mod-content-pad { padding: 24px 20px 60px !important; } .mod-stats-pad { padding: 16px 20px !important; } }
       `}</style>
 
       {resolveTarget && (
@@ -367,10 +348,11 @@ export default function ModDashboardPage() {
 
         <main style={{ flex: 1 }}>
 
-          {/* ── Ink hero ── */}
-          <div style={{
-            background: '#1a1612', paddingTop: 88, paddingBottom: 40,
-            padding: '88px 48px 40px', position: 'relative', overflow: 'hidden',
+          {/* ── Page header ── */}
+          <div className="mod-hero-pad" style={{
+            background: '#1a1612',
+            padding: '32px 48px 28px',
+            position: 'relative', overflow: 'hidden',
           }}>
             {/* grain */}
             <div style={{ position: 'absolute', inset: 0, opacity: .04, pointerEvents: 'none',
@@ -378,48 +360,53 @@ export default function ModDashboardPage() {
             }} />
 
             <div style={{ maxWidth: 1100, margin: '0 auto', position: 'relative' }}>
+              {/* Back */}
               <button onClick={() => navigate(`/forts/${fortName}`)} style={{
-                display: 'inline-flex', alignItems: 'center', gap: 7, marginBottom: 28,
-                fontSize: 12, color: 'rgba(245,240,232,.5)', background: 'none', border: 'none',
+                display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 22,
+                fontSize: 12, color: 'rgba(245,240,232,.45)', background: 'none', border: 'none',
                 cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", padding: 0,
                 letterSpacing: '0.02em', transition: 'color .2s',
               }}
-                onMouseEnter={e => e.currentTarget.style.color = '#f5f0e8'}
-                onMouseLeave={e => e.currentTarget.style.color = 'rgba(245,240,232,.5)'}
-              ><ArrowLeft size={13} /> Back to fort</button>
+                onMouseEnter={e => e.currentTarget.style.color = 'rgba(245,240,232,.8)'}
+                onMouseLeave={e => e.currentTarget.style.color = 'rgba(245,240,232,.45)'}
+              ><ArrowLeft size={12} /> Back to fort</button>
 
               {/* Eyebrow */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <div style={{ width: 26, height: 26, borderRadius: 6, background: '#c0614a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Shield size={13} color="#fff" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <div style={{ width: 24, height: 24, borderRadius: 5, background: '#c0614a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Shield size={12} color="#fff" />
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#c0614a' }}>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#c0614a', fontFamily: "'DM Sans', sans-serif" }}>
                   Moderator dashboard
                 </span>
               </div>
 
+              {/* Title — DM Sans, no Playfair, no italic */}
               <h1 style={{
-                fontFamily: "'Playfair Display', serif",
-                fontSize: 'clamp(28px,4vw,44px)', fontWeight: 900,
-                lineHeight: 1.05, letterSpacing: '-0.02em', color: '#f5f0e8',
-                margin: '0 0 6px',
+                fontFamily: "'DM Sans', sans-serif",
+                fontSize: 'clamp(22px,3vw,32px)',
+                fontWeight: 700,
+                lineHeight: 1.1,
+                letterSpacing: '-0.02em',
+                color: '#f5f0e8',
+                margin: '0 0 4px',
               }}>
-                <em style={{ fontStyle: 'italic', fontWeight: 400, color: '#c0614a' }}>f/</em>{fortName}
+                f/{fortName}
               </h1>
-              <p style={{ fontSize: 13, color: 'rgba(245,240,232,.4)', margin: 0, fontWeight: 300, fontStyle: 'italic' }}>
+              <p style={{ fontSize: 13, color: 'rgba(245,240,232,.4)', margin: 0, fontWeight: 400 }}>
                 Moderate your reading community
               </p>
             </div>
           </div>
 
-          {/* ── Stats ── */}
+          {/* ── Stats bar ── */}
           {stats && (
-            <div style={{ background: '#ede6d6', borderBottom: '1px solid rgba(26,22,18,.1)', padding: '20px 48px' }}>
+            <div className="mod-stats-pad" style={{ background: '#ede6d6', borderBottom: '1px solid rgba(26,22,18,.1)', padding: '18px 48px' }}>
               <div style={{ maxWidth: 1100, margin: '0 auto' }}>
                 <div className="mod-stats-grid">
                   <StatCard label="Open Reports"  value={stats.openReports}   accent="#b07a20" />
                   <StatCard label="Urgent"         value={stats.urgentReports} accent="#a04e3b" />
-                  <StatCard label="Active Bans"    value={stats.activeBans}    accent="#7c5cbf" />
+                  <StatCard label="Active Bans"    value={stats.activeBans}    accent="#5a5aaa" />
                   <StatCard label="Members"        value={stats.totalMembers}  accent="#c0614a" />
                 </div>
               </div>
@@ -427,7 +414,7 @@ export default function ModDashboardPage() {
           )}
 
           {/* ── Content ── */}
-          <div style={{ maxWidth: 1100, margin: '0 auto', padding: '36px 48px 80px' }}>
+          <div className="mod-content-pad" style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 48px 80px' }}>
 
             <TabBar tabs={TABS} active={activeTab} onChange={setActiveTab} />
 
@@ -445,9 +432,9 @@ export default function ModDashboardPage() {
                     {[1,2,3].map(i => <Skeleton key={i} h={90} />)}
                   </div>
                 ) : reports.length === 0 ? (
-                  <Empty icon={CheckCircle} heading={`No ${reportStatus.toLowerCase().replace('_',' ')} reports`} sub="Your community is behaving well!" />
+                  <Empty icon={CheckCircle} heading={`No ${reportStatus.toLowerCase().replace('_',' ')} reports`} sub="Your community is behaving well." />
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {reports.map(report => {
                       const sm = STATUS_META[report.status] || STATUS_META.DISMISSED;
                       const canReview = report.status === 'OPEN' || report.status === 'UNDER_REVIEW';
@@ -456,14 +443,10 @@ export default function ModDashboardPage() {
                           background: '#fff', border: '1px solid rgba(26,22,18,.08)',
                           borderRadius: 8, overflow: 'hidden',
                         }}>
-                          {/* Terracotta top rule on urgent */}
-                          {report.priorityScore >= 5 && (
-                            <div style={{ height: 2, background: '#a04e3b' }} />
-                          )}
-                          <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+                          {report.priorityScore >= 5 && <div style={{ height: 2, background: '#a04e3b' }} />}
+                          <div style={{ padding: '14px 18px', display: 'flex', alignItems: 'flex-start', gap: 14 }}>
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              {/* Badges */}
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 7 }}>
                                 <span style={pill(sm.color, sm.bg)}>{report.status.replace('_',' ')}</span>
                                 <span style={pill('#c0614a', 'rgba(192,97,74,.1)')}>{REASON_LABELS[report.reason] || report.reason}</span>
                                 <span style={pill('#7a6e62', 'rgba(122,110,98,.08)')}>{report.reportType}</span>
@@ -473,28 +456,27 @@ export default function ModDashboardPage() {
                                   </span>
                                 )}
                               </div>
-                              {/* Meta */}
-                              <p style={{ fontSize: 12, color: '#7a6e62', margin: '0 0 5px' }}>
+                              <p style={{ fontSize: 12, color: '#7a6e62', margin: '0 0 4px', fontFamily: "'DM Sans', sans-serif" }}>
                                 Reported by{' '}
                                 <span style={{ color: '#c0614a', fontWeight: 500 }}>u/{report.reporterName}</span>
                                 {' · '}{timeAgo(report.createdAt)}
                                 {' · '}Priority:{' '}
-                                <span style={{ fontWeight: 700, color: '#1a1612' }}>{report.priorityScore}</span>
+                                <span style={{ fontWeight: 600, color: '#1a1612' }}>{report.priorityScore}</span>
                               </p>
                               {report.description && (
-                                <p style={{ fontSize: 12, color: '#7a6e62', fontStyle: 'italic', margin: '0 0 4px', borderLeft: '2px solid rgba(26,22,18,.1)', paddingLeft: 10 }}>
-                                  "{report.description}"
+                                <p style={{ fontSize: 12, color: '#7a6e62', margin: '0 0 3px', borderLeft: '2px solid rgba(26,22,18,.1)', paddingLeft: 10 }}>
+                                  {report.description}
                                 </p>
                               )}
                               {report.resolutionNote && (
-                                <p style={{ fontSize: 11, color: '#7a6e62', margin: '4px 0 0' }}>
+                                <p style={{ fontSize: 11, color: '#7a6e62', margin: '3px 0 0' }}>
                                   <span style={{ fontWeight: 500, color: '#1a1612' }}>Note:</span> {report.resolutionNote}
                                 </p>
                               )}
                             </div>
                             {canReview ? (
                               <button onClick={() => setResolveTarget(report)} style={{
-                                flexShrink: 0, padding: '8px 14px', fontSize: 12, fontWeight: 500,
+                                flexShrink: 0, padding: '7px 14px', fontSize: 12, fontWeight: 500,
                                 color: '#f5f0e8', background: '#1a1612', border: 'none', borderRadius: 5,
                                 cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", transition: 'background .2s',
                               }}
@@ -502,7 +484,7 @@ export default function ModDashboardPage() {
                                 onMouseLeave={e => e.currentTarget.style.background = '#1a1612'}
                               >Review</button>
                             ) : (
-                              <span style={{ flexShrink: 0, fontSize: 11, color: '#7a6e62', fontStyle: 'italic' }}>
+                              <span style={{ flexShrink: 0, fontSize: 11, color: '#7a6e62' }}>
                                 by {report.resolvedByName}
                               </span>
                             )}
@@ -526,28 +508,28 @@ export default function ModDashboardPage() {
                   {bans.map(ban => (
                     <div key={ban.id} style={{
                       background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8,
-                      padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16,
+                      padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14,
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                         <div style={{
-                          width: 36, height: 36, borderRadius: '50%', background: '#1a1612',
+                          width: 32, height: 32, borderRadius: '50%', background: '#1a1612',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontFamily: "'Playfair Display', serif", fontSize: 14, fontWeight: 700,
-                          color: '#c0614a', flexShrink: 0,
+                          fontSize: 13, fontWeight: 700, color: '#c0614a', flexShrink: 0,
+                          fontFamily: "'DM Sans', sans-serif",
                         }}>{ban.userName.charAt(0).toUpperCase()}</div>
                         <div style={{ minWidth: 0 }}>
-                          <p style={{ fontSize: 13, fontWeight: 500, color: '#1a1612', margin: 0 }}>u/{ban.userName}</p>
-                          <p style={{ fontSize: 11, color: '#7a6e62', margin: '2px 0 0' }}>
+                          <p style={{ fontSize: 13, fontWeight: 500, color: '#1a1612', margin: 0, fontFamily: "'DM Sans', sans-serif" }}>u/{ban.userName}</p>
+                          <p style={{ fontSize: 11, color: '#7a6e62', margin: '2px 0 0', fontFamily: "'DM Sans', sans-serif" }}>
                             Banned by {ban.bannedByName} · {timeAgo(ban.createdAt)}
                             {ban.expiresAt && ` · Expires ${new Date(ban.expiresAt).toLocaleDateString()}`}
                           </p>
-                          <p style={{ fontSize: 11, color: '#7a6e62', margin: '2px 0 0', fontStyle: 'italic' }}>
-                            "{ban.reason}"
-                          </p>
+                          {ban.reason && (
+                            <p style={{ fontSize: 11, color: '#7a6e62', margin: '2px 0 0' }}>"{ban.reason}"</p>
+                          )}
                         </div>
                       </div>
                       <button onClick={() => handleUnban(ban.userId)} style={{
-                        flexShrink: 0, padding: '7px 14px', fontSize: 12, fontWeight: 500,
+                        flexShrink: 0, padding: '6px 14px', fontSize: 12, fontWeight: 500,
                         color: '#3a7a4a', background: '#fff',
                         border: '1px solid rgba(58,122,74,.3)', borderRadius: 5,
                         cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", transition: 'all .15s',
@@ -564,27 +546,26 @@ export default function ModDashboardPage() {
             {/* ══ AUDIT LOG ══ */}
             {activeTab === 'audit' && (
               loading ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{[1,2,3,4].map(i => <Skeleton key={i} h={52} />)}</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{[1,2,3,4].map(i => <Skeleton key={i} h={48} />)}</div>
               ) : auditLog.length === 0 ? (
                 <Empty icon={ClipboardList} heading="No actions yet" sub="Moderation actions will appear here" />
               ) : (
                 <div style={{ background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8, overflow: 'hidden', borderLeft: '3px solid #c0614a' }}>
                   {auditLog.map((action, i) => (
                     <div key={action.id} style={{
-                      padding: '12px 20px', display: 'flex', alignItems: 'center', gap: 12,
+                      padding: '11px 18px', display: 'flex', alignItems: 'center', gap: 12,
                       borderBottom: i < auditLog.length - 1 ? '1px solid rgba(26,22,18,.06)' : 'none',
-                      fontFamily: "'DM Sans', sans-serif",
                     }}>
-                      <span style={{ fontSize: 11, fontWeight: 600, color: ACTION_COLORS[action.actionType] || '#7a6e62', flexShrink: 0, letterSpacing: '0.04em' }}>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: ACTION_COLORS[action.actionType] || '#7a6e62', flexShrink: 0, letterSpacing: '0.03em', fontFamily: "'DM Sans', sans-serif" }}>
                         {action.actionType.replace(/_/g, ' ')}
                       </span>
-                      <span style={{ fontSize: 12, color: '#7a6e62', flexShrink: 0 }}>
+                      <span style={{ fontSize: 12, color: '#7a6e62', flexShrink: 0, fontFamily: "'DM Sans', sans-serif" }}>
                         by <span style={{ color: '#c0614a', fontWeight: 500 }}>u/{action.performedByName}</span>
                       </span>
-                      <span style={{ fontSize: 11, color: '#7a6e62', fontStyle: 'italic', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: 11, color: '#7a6e62', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: "'DM Sans', sans-serif" }}>
                         — {action.reason}
                       </span>
-                      <span style={{ fontSize: 11, color: '#c0b8b0', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ fontSize: 11, color: '#c0b8b0', flexShrink: 0, fontVariantNumeric: 'tabular-nums', fontFamily: "'DM Sans', sans-serif" }}>
                         {timeAgo(action.createdAt)}
                       </span>
                     </div>

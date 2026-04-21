@@ -149,15 +149,7 @@ const FortDetailPage = () => {
                     {fort.memberCount?.toLocaleString()}
                   </span>
                 </div>
-                <div className="h-8 w-[1px] bg-[#1a1612]/10" />
-                <div className="flex flex-col">
-                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#7a6e62] mb-1">
-                    <FileText size={12} /> Dispatches
-                  </span>
-                  <span className="font-serif text-2xl font-semibold text-[#1a1612]">
-                    {fort.postCount?.toLocaleString()}
-                  </span>
-                </div>
+  
               </div>
             </div>
 

@@ -1,273 +1,504 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  User, Mail, Shield, Calendar, BookOpen,
-  Castle, Edit3, Check, X, Loader2, LogOut, ArrowRight
+  Mail, Shield, Calendar, BookOpen, Users, Edit3,
+  Check, X, Loader2, MessageSquare,
+  ChevronUp, ChevronDown, Pin, Lock, Eye, ArrowRight,
+  FileText, MessagesSquare, Compass
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import authService from '../services/authService';
 import apiClient from '../services/apiClient';
+import fortService from '../services/fortService';
 
-/* ═══════════════════════════════════════════════════════
-   fortread — ProfilePage (Crisp Literary Aesthetic)
-   Colors: #1a1612 (Ink), #f5f0e8 (Cream), #c0614a (Terracotta)
-   Fonts: Lora (Serif), Inter (Sans)
-════════════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════
+   fortread — ProfilePage
+   Design language: ink / cream / terracotta
+   DM Sans only, no gradients, no italic display font
+════════════════════════════════════════════════ */
 
-// ── API calls ─────────────────────────────────────────────────────────────────
 const profileService = {
-  getProfile: async () => {
-    const res = await apiClient.get('/users/me');
-    return res.data.data;
-  },
-  updateProfile: async (data) => {
-    const res = await apiClient.put('/users/me', data);
-    return res.data.data;
-  },
+  getProfile:    async ()     => (await apiClient.get('/users/me')).data.data,
+  updateProfile: async (data) => (await apiClient.put('/users/me', data)).data.data,
 };
 
-// ── Role badge ────────────────────────────────────────────────────────────────
-const roleMeta = {
-  ADMIN:     { label: 'Head Archivist', color: 'text-[#c0614a]', border: 'border-[#c0614a]/30' },
-  MODERATOR: { label: 'Librarian',      color: 'text-[#9a7320]', border: 'border-[#9a7320]/30' },
-  USER:      { label: 'Reader',         color: 'text-[#1a1612]', border: 'border-[#1a1612]/20' },
+const ROLE_META = {
+  ADMIN:     { label: 'Admin',     color: '#a04e3b', bg: 'rgba(160,78,59,.1)'  },
+  MODERATOR: { label: 'Moderator', color: '#b07a20', bg: 'rgba(196,154,60,.1)' },
+  USER:      { label: 'Reader',    color: '#7a6e62', bg: 'rgba(122,110,98,.1)' },
 };
 
-function RoleBadge({ role }) {
-  const meta = roleMeta[role] || roleMeta.USER;
-  return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-[10px] uppercase tracking-widest font-semibold border bg-transparent ${meta.color} ${meta.border}`}>
-      <Shield size={10} strokeWidth={2.5} />
-      {meta.label}
-    </span>
-  );
+function timeAgo(dateStr) {
+  if (!dateStr) return '—';
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const iv = { y: 31536000, mo: 2592000, d: 86400, h: 3600, m: 60 };
+  for (const [u, s] of Object.entries(iv)) {
+    const i = Math.floor(diff / 1000 / s);
+    if (i >= 1) return `${i}${u} ago`;
+  }
+  return 'just now';
 }
 
-// ── Stat Block ────────────────────────────────────────────────────────────────
-function StatBlock({ label, value }) {
+function formatDate(dateStr) {
+  if (!dateStr) return '—';
+  return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+/* ── Skeleton ── */
+function FeedSkeleton() {
   return (
-    <div className="flex flex-col items-center justify-center p-6 text-center">
-      <span className="font-serif text-3xl font-medium text-[#1a1612] mb-1">
-        {value ?? '—'}
-      </span>
-      <span className="text-[10px] uppercase tracking-widest text-[#7a6e62] font-semibold">
-        {label}
-      </span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {[1, 2, 3].map(i => (
+        <div key={i} style={{ padding: '16px 18px', background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 7, animation: 'sk 1.4s ease-in-out infinite' }}>
+          <div style={{ height: 11, background: 'rgba(26,22,18,.07)', borderRadius: 3, width: '35%', marginBottom: 10 }} />
+          <div style={{ height: 13, background: 'rgba(26,22,18,.07)', borderRadius: 3, width: '70%', marginBottom: 8 }} />
+          <div style={{ height: 11, background: 'rgba(26,22,18,.04)', borderRadius: 3, width: '100%', marginBottom: 6 }} />
+          <div style={{ height: 11, background: 'rgba(26,22,18,.04)', borderRadius: 3, width: '60%' }} />
+        </div>
+      ))}
     </div>
   );
 }
 
-// ── Main Page ─────────────────────────────────────────────────────────────────
+/* ── Empty state ── */
+function Empty({ icon: Icon, message, sub }) {
+  return (
+    <div style={{ padding: '56px 20px', textAlign: 'center' }}>
+      <div style={{ width: 44, height: 44, borderRadius: 7, background: '#1a1612', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
+        <Icon size={18} color='#c0614a' />
+      </div>
+      <p style={{ fontSize: 14, fontWeight: 600, color: '#1a1612', margin: '0 0 4px' }}>{message}</p>
+      {sub && <p style={{ fontSize: 12, color: '#7a6e62', margin: 0, maxWidth: 280, marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.5 }}>{sub}</p>}
+    </div>
+  );
+}
+
+/* ── Load more button ── */
+function LoadMore({ onClick, loading, label }) {
+  return (
+    <button onClick={onClick} disabled={loading} style={{
+      width: '100%', padding: '10px', fontSize: 13, fontWeight: 500,
+      color: '#7a6e62', background: '#fff', border: '1px solid rgba(26,22,18,.15)',
+      borderRadius: 6, cursor: loading ? 'not-allowed' : 'pointer',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+      fontFamily: 'inherit', transition: 'border-color .15s',
+    }}
+      onMouseEnter={e => { if (!loading) e.currentTarget.style.borderColor = '#c0614a'; }}
+      onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(26,22,18,.15)'}
+    >
+      {loading ? <Loader2 size={13} style={{ animation: 'spin .8s linear infinite' }} /> : label}
+    </button>
+  );
+}
+
+/* ── Post item ── */
+function PostItem({ post, navigate }) {
+  const score = (post.upvoteCount || 0) - (post.downvoteCount || 0);
+  return (
+    <div onClick={() => navigate(`/forts/posts/${post.id}`)} style={{ padding: '15px 17px', background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 7, cursor: 'pointer', transition: 'box-shadow .15s, border-color .15s' }}
+      onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 14px rgba(26,22,18,.09)'; e.currentTarget.style.borderColor = 'rgba(26,22,18,.18)'; }}
+      onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(26,22,18,.08)'; }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 7, fontSize: 11, color: '#7a6e62' }}>
+        <span style={{ fontWeight: 600, color: '#c0614a', cursor: 'pointer' }}
+          onClick={e => { e.stopPropagation(); navigate(`/forts/${post.fortName}`); }}>
+          f/{post.fortName || post.fortDisplayName}
+        </span>
+        <span>·</span>
+        <span>{timeAgo(post.createdAt)}</span>
+        {post.isEdited && <span style={{ color: '#9a8f84' }}>(edited)</span>}
+      </div>
+      <h3 style={{ fontSize: 13, fontWeight: 600, color: '#1a1612', margin: '0 0 6px', lineHeight: 1.3, display: 'flex', alignItems: 'center', gap: 5 }}>
+        {post.isPinned && <Pin size={12} color='#3a7a4a' />}
+        {post.isLocked && <Lock size={12} color='#9a8f84' />}
+        {post.title}
+      </h3>
+      {post.content && <p style={{ fontSize: 12, color: '#7a6e62', margin: '0 0 10px', lineHeight: 1.5, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{post.content}</p>}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11, color: '#9a8f84' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+          <ChevronUp size={12} /><span style={{ fontWeight: 600, color: '#7a6e62' }}>{score}</span><ChevronDown size={12} />
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <MessageSquare size={11} />{post.commentCount || 0} comments
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <Eye size={11} />{post.viewCount || 0}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ── Comment item ── */
+function CommentItem({ comment, navigate }) {
+  const score = (comment.upvoteCount || 0) - (comment.downvoteCount || 0);
+  return (
+    <div onClick={() => navigate(`/forts/posts/${comment.postId}`)} style={{ padding: '15px 17px', background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 7, cursor: 'pointer', transition: 'box-shadow .15s, border-color .15s' }}
+      onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 14px rgba(26,22,18,.09)'; e.currentTarget.style.borderColor = 'rgba(26,22,18,.18)'; }}
+      onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(26,22,18,.08)'; }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 7, fontSize: 11, color: '#7a6e62', flexWrap: 'wrap' }}>
+        <MessageSquare size={11} />
+        <span>Comment in</span>
+        <span style={{ fontWeight: 600, color: '#c0614a', cursor: 'pointer' }}
+          onClick={e => { e.stopPropagation(); navigate(`/forts/${comment.fortName}`); }}>
+          f/{comment.fortName}
+        </span>
+        <span>·</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 180 }}>{comment.postTitle}</span>
+        <span>·</span>
+        <span>{timeAgo(comment.createdAt)}</span>
+      </div>
+      <p style={{ fontSize: 13, color: comment.isRemoved ? '#9a8f84' : '#1a1612', margin: '0 0 10px', lineHeight: 1.55, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        {comment.content}
+      </p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 11, color: '#9a8f84' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+          <ChevronUp size={12} /><span style={{ fontWeight: 600, color: '#7a6e62' }}>{score}</span><ChevronDown size={12} />
+        </span>
+        {comment.isEdited && <span style={{ color: '#9a8f84' }}>(edited)</span>}
+        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, color: '#c0614a', fontSize: 11 }}>
+          View post <ArrowRight size={11} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ── Fort item ── */
+function FortItem({ fort, navigate }) {
+  const initial = (fort.displayName || fort.name || '?').charAt(0).toUpperCase();
+  return (
+    <div onClick={() => navigate(`/forts/${fort.name}`)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px', background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 7, cursor: 'pointer', transition: 'box-shadow .15s, border-color .15s' }}
+      onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 14px rgba(26,22,18,.09)'; e.currentTarget.style.borderColor = 'rgba(26,22,18,.18)'; }}
+      onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'rgba(26,22,18,.08)'; }}
+    >
+      <div style={{ width: 38, height: 38, borderRadius: 7, background: '#1a1612', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 700, color: '#c0614a', flexShrink: 0 }}>{initial}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <h3 style={{ fontSize: 13, fontWeight: 600, color: '#1a1612', margin: '0 0 2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fort.displayName || fort.name}</h3>
+        <p style={{ fontSize: 11, color: '#7a6e62', margin: '0 0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fort.description}</p>
+        <div style={{ display: 'flex', gap: 12, fontSize: 11, color: '#9a8f84' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Users size={11} color='#c0614a' />{fort.memberCount ?? 0} members</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><FileText size={11} color='#c0614a' />{fort.postCount ?? 0} posts</span>
+        </div>
+      </div>
+      <ArrowRight size={14} color='#c0b8b0' style={{ flexShrink: 0 }} />
+    </div>
+  );
+}
+
+/* ── Stat cell ── */
+function StatCell({ value, label }) {
+  return (
+    <div style={{ textAlign: 'center', padding: '14px 16px' }}>
+      <p style={{ fontSize: 20, fontWeight: 600, color: '#1a1612', margin: '0 0 3px', letterSpacing: '-0.01em' }}>{value ?? 0}</p>
+      <p style={{ fontSize: 10, color: '#7a6e62', margin: 0, textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 500 }}>{label}</p>
+    </div>
+  );
+}
+
+/* ══════════ MAIN ══════════ */
 const ProfilePage = () => {
   const navigate = useNavigate();
-  const [profile, setProfile]     = useState(null);
-  const [loading, setLoading]     = useState(true);
-  const [editing, setEditing]     = useState(false);
-  const [saving, setSaving]       = useState(false);
-  const [newUserName, setNewUserName] = useState('');
-  const [error, setError]         = useState('');
+
+  const [profile,       setProfile]       = useState(null);
+  const [profileLoading,setProfileLoading]= useState(true);
+  const [editing,       setEditing]       = useState(false);
+  const [saving,        setSaving]        = useState(false);
+  const [newUserName,   setNewUserName]   = useState('');
+  const [editError,     setEditError]     = useState('');
+  const [activeTab,     setActiveTab]     = useState('posts');
+  const [focused,       setFocused]       = useState(false);
+
+  const [posts,            setPosts]            = useState([]);
+  const [postsLoading,     setPostsLoading]     = useState(false);
+  const [postsPage,        setPostsPage]        = useState(0);
+  const [postsTotalPages,  setPostsTotalPages]  = useState(0);
+  const [postsLoaded,      setPostsLoaded]      = useState(false);
+
+  const [comments,           setComments]           = useState([]);
+  const [commentsLoading,    setCommentsLoading]    = useState(false);
+  const [commentsPage,       setCommentsPage]       = useState(0);
+  const [commentsTotalPages, setCommentsTotalPages] = useState(0);
+  const [commentsLoaded,     setCommentsLoaded]     = useState(false);
+
+  const [forts,        setForts]        = useState([]);
+  const [fortsLoading, setFortsLoading] = useState(false);
+  const [fortsLoaded,  setFortsLoaded]  = useState(false);
 
   useEffect(() => {
-    if (!authService.isAuthenticated()) {
-      navigate('/login');
-      return;
-    }
+    if (!authService.isAuthenticated()) { navigate('/login'); return; }
     loadProfile();
-  }, [navigate]);
+  }, []);
+
+  useEffect(() => {
+    if (!profile) return;
+    if (activeTab === 'posts'    && !postsLoaded)    loadPosts(0);
+    if (activeTab === 'comments' && !commentsLoaded) loadComments(0);
+    if (activeTab === 'forts'    && !fortsLoaded)    loadForts();
+  }, [activeTab, profile]);
 
   async function loadProfile() {
-    setLoading(true);
+    setProfileLoading(true);
     try {
       const data = await profileService.getProfile();
       setProfile(data);
       setNewUserName(data.userName || '');
-    } catch {
-      toast.error('The archives are currently inaccessible. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    } catch { toast.error('Failed to load profile'); }
+    finally { setProfileLoading(false); }
+  }
+
+  async function loadPosts(page = 0) {
+    setPostsLoading(true);
+    try {
+      const res = await fortService.getMyPosts({ page, size: 10 });
+      const data = res.data;
+      if (page === 0) setPosts(data.content || []);
+      else setPosts(prev => [...prev, ...(data.content || [])]);
+      setPostsPage(data.number ?? 0);
+      setPostsTotalPages(data.totalPages ?? 1);
+      setPostsLoaded(true);
+    } catch { toast.error('Failed to load posts'); }
+    finally { setPostsLoading(false); }
+  }
+
+  async function loadComments(page = 0) {
+    setCommentsLoading(true);
+    try {
+      const res = await apiClient.get('/forts/comments/my', { params: { page, size: 10 } });
+      const data = res.data.data;
+      if (page === 0) setComments(data.items || []);
+      else setComments(prev => [...prev, ...(data.items || [])]);
+      setCommentsPage(data.page ?? 0);
+      setCommentsTotalPages(data.totalPages ?? 1);
+      setCommentsLoaded(true);
+    } catch { toast.error('Failed to load comments'); }
+    finally { setCommentsLoading(false); }
+  }
+
+  async function loadForts() {
+    setFortsLoading(true);
+    try {
+      const res = await fortService.getMyJoinedForts({ page: 0, size: 50 });
+      setForts(res.data.content || []);
+      setFortsLoaded(true);
+    } catch { toast.error('Failed to load forts'); }
+    finally { setFortsLoading(false); }
   }
 
   async function handleSave() {
     const trimmed = newUserName.trim();
-    if (!trimmed) { setError('Username cannot be empty'); return; }
-    if (trimmed.length < 3) { setError('At least 3 characters'); return; }
-    if (trimmed.length > 30) { setError('Max 30 characters'); return; }
+    if (!trimmed)           { setEditError('Username cannot be empty'); return; }
+    if (trimmed.length < 3) { setEditError('At least 3 characters'); return; }
+    if (trimmed.length > 30){ setEditError('Max 30 characters'); return; }
     if (trimmed === profile.userName) { setEditing(false); return; }
-
-    setSaving(true);
-    setError('');
+    setSaving(true); setEditError('');
     try {
       const updated = await profileService.updateProfile({ userName: trimmed });
       setProfile(updated);
       setNewUserName(updated.userName);
       localStorage.setItem('userName', updated.userName);
       setEditing(false);
-      toast.success('Identity successfully updated.');
+      toast.success('Username updated');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to update username';
-      setError(msg);
-    } finally {
-      setSaving(false);
-    }
+      setEditError(err.response?.data?.message || 'Failed to update username');
+    } finally { setSaving(false); }
   }
 
   function handleCancel() {
-    setNewUserName(profile.userName || '');
-    setError('');
+    setNewUserName(profile?.userName || '');
+    setEditError('');
     setEditing(false);
   }
 
-  function handleLogout() {
-    authService.logout();
-    navigate('/login');
-  }
+  const TABS = [
+    { key: 'posts',    label: 'Posts',    icon: FileText,       count: profile?.totalPosts },
+    { key: 'comments', label: 'Comments', icon: MessagesSquare, count: null },
+    { key: 'forts',    label: 'Forts',    icon: Compass,        count: profile?.fortsJoinedCount },
+  ];
 
-  function formatDate(dateStr) {
-    if (!dateStr) return '—';
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      year: 'numeric', month: 'long', day: 'numeric'
-    });
-  }
-
-  // ── Loading ──────────────────────────────────────────────────────────────
-  if (loading) {
-    return (
-      <div className="flex min-h-screen flex-col bg-[#f5f0e8] font-sans">
-        <Header />
-        <div className="flex flex-1 items-center justify-center">
-          <div className="text-center animate-pulse flex flex-col items-center">
-            <Loader2 className="mb-3 h-6 w-6 animate-spin text-[#c0614a]" />
-            <p className="text-[10px] font-semibold text-[#7a6e62] tracking-widest uppercase">Retrieving Records</p>
-          </div>
+  /* Loading */
+  if (profileLoading) return (
+    <div style={{ display: 'flex', minHeight: '100vh', flexDirection: 'column', background: '#f5f0e8', fontFamily: "'DM Sans', sans-serif" }}>
+      <Header />
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ width: 44, height: 44, borderRadius: '50%', border: '3px solid rgba(192,97,74,.2)', borderTopColor: '#c0614a', animation: 'spin .8s linear infinite', margin: '0 auto 12px' }} />
+          <p style={{ fontSize: 13, color: '#7a6e62' }}>Loading profile…</p>
         </div>
       </div>
-    );
-  }
+    </div>
+  );
 
-  // ── Main ─────────────────────────────────────────────────────────────────
+  const role = ROLE_META[profile?.role] || ROLE_META.USER;
+  const initial = (profile?.userName || profile?.email || '?').charAt(0).toUpperCase();
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f5f0e8] font-sans text-[#1a1612] selection:bg-[#c0614a] selection:text-white">
-      <Header variant="solid" />
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap');
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: #f5f0e8; color: #1a1612; font-family: 'DM Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+        @keyframes sk   { 0%,100%{opacity:1} 50%{opacity:.5} }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+      `}</style>
 
-      <main className="flex-1 mt-16 py-16 px-6">
-        <div className="max-w-3xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-700">
-          
-          {/* Main Crisp Card */}
-          <div className="bg-white border border-[#1a1612]/10 rounded-sm shadow-sm overflow-hidden relative">
-            
-            {/* Top Red Hairline */}
-            <div className="absolute top-0 left-0 right-0 h-[2px] bg-[#c0614a]" />
-            
-            {/* Header Section */}
-            <div className="p-10 md:p-14 flex flex-col md:flex-row items-center md:items-start gap-8 text-center md:text-left">
-              
-              {/* Sharp Avatar */}
-              <div className="h-24 w-24 rounded-full bg-[#1a1612] flex items-center justify-center text-[#f5f0e8] font-serif text-4xl font-medium flex-shrink-0">
-                {(profile.userName || profile.email || '?').charAt(0).toUpperCase()}
-              </div>
+      <div style={{ display: 'flex', minHeight: '100vh', flexDirection: 'column', background: '#f5f0e8' }}>
+        <Header />
 
-              <div className="flex-1 min-w-0 w-full">
-                {editing ? (
-                  <div className="max-w-sm mx-auto md:mx-0">
-                    <label className="block text-[10px] font-bold uppercase tracking-widest text-[#7a6e62] mb-2">Edit Alias</label>
-                    <div className="flex flex-col gap-2">
-                      <Input
-                        value={newUserName}
-                        onChange={e => { setNewUserName(e.target.value); setError(''); }}
-                        onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') handleCancel(); }}
-                        className="font-serif text-xl h-12 border-[#1a1612]/20 focus-visible:ring-0 focus-visible:border-[#c0614a] bg-transparent rounded-sm px-3"
-                        placeholder="Enter your alias"
-                        autoFocus
-                        maxLength={30}
-                      />
-                      {error && <p className="text-[11px] text-[#c0614a] font-semibold">{error}</p>}
-                      <div className="flex gap-2 mt-2">
-                        <Button onClick={handleSave} disabled={saving} 
-                          className="h-9 px-6 bg-[#1a1612] hover:bg-[#c0614a] text-white text-xs font-medium rounded-sm transition-colors">
-                          {saving ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <Check className="h-3 w-3 mr-2" />}
-                          Save
-                        </Button>
-                        <Button onClick={handleCancel} variant="ghost" 
-                          className="h-9 px-4 text-[#7a6e62] hover:text-[#1a1612] hover:bg-[#f5f0e8] text-xs font-medium rounded-sm">
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <h1 className="font-serif text-3xl md:text-4xl font-semibold text-[#1a1612] mb-3 truncate">
-                      {profile.userName || 'Unknown Reader'}
-                    </h1>
-                    <div className="flex items-center justify-center md:justify-start gap-4 mb-5">
-                      <RoleBadge role={profile.role} />
-                      <button onClick={() => setEditing(true)}
-                        className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#7a6e62] hover:text-[#c0614a] transition-colors uppercase">
-                        <Edit3 size={12} /> Edit Profile
-                      </button>
-                    </div>
-                    <p className="text-xs text-[#7a6e62] flex items-center justify-center md:justify-start gap-2">
-                      <Calendar size={13} />
-                      Member since {formatDate(profile.joinedAt)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
+        <main style={{ flex: 1, maxWidth: 680, margin: '0 auto', width: '100%', padding: '40px 24px 80px' }}>
 
-            {/* Stats Row (Crisp Column Layout) */}
-            <div className="grid grid-cols-3 divide-x divide-[#1a1612]/10 border-y border-[#1a1612]/10 bg-[#faf8f5]">
-              <StatBlock label="Books Saved" value={profile.savedBooksCount} />
-              <StatBlock label="Forts Joined" value={profile.fortsJoinedCount} />
-              <StatBlock label="Forts Created" value={profile.fortsCreatedCount} />
-            </div>
+          {/* ── Profile card ── */}
+          <div style={{ background: '#fff', border: '1px solid rgba(26,22,18,.08)', borderRadius: 8, overflow: 'hidden', marginBottom: 16, animation: 'fadeUp .5s ease both' }}>
+            {/* Terracotta top accent */}
+            <div style={{ height: 3, background: '#c0614a' }} />
 
-            {/* Private Records Section */}
-            <div className="p-10 md:p-14">
-              <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#7a6e62] mb-6 border-b border-[#1a1612]/10 pb-2">
-                Private Records
-              </h3>
-              
-              <div className="space-y-6">
-                <div className="flex items-start gap-4">
-                  <Mail size={16} className="text-[#7a6e62] mt-0.5" />
-                  <div>
-                    <p className="text-[10px] uppercase tracking-widest font-semibold text-[#7a6e62] mb-1">Email Address</p>
-                    <p className="text-sm font-medium text-[#1a1612]">{profile.email}</p>
-                  </div>
+            <div style={{ padding: '24px 24px 20px' }}>
+              {/* Avatar + name */}
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, marginBottom: 20 }}>
+                <div style={{ width: 64, height: 64, borderRadius: 10, background: '#1a1612', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, fontWeight: 700, color: '#c0614a', flexShrink: 0 }}>
+                  {initial}
                 </div>
 
-                {profile.lastLogin && (
-                  <div className="flex items-start gap-4">
-                    <User size={16} className="text-[#7a6e62] mt-0.5" />
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest font-semibold text-[#7a6e62] mb-1">Last Active</p>
-                      <p className="text-sm font-medium text-[#1a1612]">{formatDate(profile.lastLogin)}</p>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  {/* Username edit */}
+                  {editing ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <input
+                        value={newUserName}
+                        onChange={e => { setNewUserName(e.target.value); setEditError(''); }}
+                        onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') handleCancel(); }}
+                        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+                        placeholder="Username" autoFocus maxLength={30}
+                        style={{ fontSize: 18, fontWeight: 600, padding: '8px 12px', fontFamily: 'inherit', color: '#1a1612', background: '#fff', border: `1px solid ${focused ? '#c0614a' : 'rgba(26,22,18,.2)'}`, borderRadius: 6, outline: 'none', boxShadow: focused ? '0 0 0 3px rgba(192,97,74,.1)' : 'none', transition: 'border-color .15s' }}
+                      />
+                      {editError && <p style={{ fontSize: 11, color: '#a04e3b', margin: 0 }}>{editError}</p>}
+                      <div style={{ display: 'flex', gap: 7 }}>
+                        <button onClick={handleSave} disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 14px', fontSize: 12, fontWeight: 500, color: '#f5f0e8', background: saving ? '#c0b8b0' : '#1a1612', border: 'none', borderRadius: 5, cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>
+                          {saving ? <Loader2 size={12} style={{ animation: 'spin .8s linear infinite' }} /> : <Check size={12} />} Save
+                        </button>
+                        <button onClick={handleCancel} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 14px', fontSize: 12, color: '#7a6e62', background: '#fff', border: '1px solid rgba(26,22,18,.15)', borderRadius: 5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          <X size={12} /> Cancel
+                        </button>
+                      </div>
                     </div>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
+                      <h1 style={{ fontSize: 20, fontWeight: 600, color: '#1a1612', margin: 0, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {profile?.userName || 'No username'}
+                      </h1>
+                      <button onClick={() => setEditing(true)} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#7a6e62', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}
+                        onMouseEnter={e => e.currentTarget.style.color = '#1a1612'}
+                        onMouseLeave={e => e.currentTarget.style.color = '#7a6e62'}
+                      >
+                        <Edit3 size={11} /> Edit
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Role + joined */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 8, flexWrap: 'wrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 20, fontSize: 11, fontWeight: 500, color: role.color, background: role.bg, border: `1px solid ${role.color}28` }}>
+                      <Shield size={10} /> {role.label}
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#7a6e62' }}>
+                      <Calendar size={11} color='#c0614a' /> Joined {formatDate(profile?.joinedAt)}
+                    </span>
                   </div>
-                )}
+                </div>
+              </div>
+
+              {/* Email row */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'rgba(26,22,18,.03)', border: '1px solid rgba(26,22,18,.07)', borderRadius: 6, marginBottom: 16 }}>
+                <Mail size={13} color='#c0614a' />
+                <span style={{ fontSize: 13, color: '#3d352d', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile?.email}</span>
+                <span style={{ fontSize: 10, color: '#7a6e62', background: 'rgba(26,22,18,.06)', padding: '2px 8px', borderRadius: 20, flexShrink: 0, fontWeight: 500, letterSpacing: '0.05em' }}>Google</span>
+              </div>
+
+              {/* Stats */}
+              <div style={{ display: 'flex', border: '1px solid rgba(26,22,18,.08)', borderRadius: 7, overflow: 'hidden' }}>
+                {[
+                  { value: profile?.savedBooksCount,   label: 'Books saved'   },
+                  { value: profile?.fortsJoinedCount,  label: 'Forts joined'  },
+                  { value: profile?.fortsCreatedCount, label: 'Forts created' },
+                ].map(({ value, label }, i) => (
+                  <React.Fragment key={label}>
+                    {i > 0 && <div style={{ width: 1, background: 'rgba(26,22,18,.08)', alignSelf: 'stretch' }} />}
+                    <StatCell value={value} label={label} />
+                  </React.Fragment>
+                ))}
               </div>
             </div>
-
-            {/* Footer / Logout */}
-            <div className="bg-[#faf8f5] border-t border-[#1a1612]/10 p-6 flex justify-center">
-              <button onClick={handleLogout}
-                className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-[#c0614a] hover:text-[#a04e3b] transition-colors py-2 px-4">
-                <LogOut size={14} /> Leave the Archives
-              </button>
-            </div>
-
           </div>
 
-        </div>
-      </main>
-      <Footer />
-    </div>
+          {/* ── Tabs ── */}
+          <div style={{ display: 'flex', gap: 4, background: 'rgba(26,22,18,.05)', borderRadius: 7, padding: 3, marginBottom: 14 }}>
+            {TABS.map(({ key, label, icon: Icon, count }) => {
+              const on = activeTab === key;
+              return (
+                <button key={key} onClick={() => setActiveTab(key)} style={{
+                  flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                  padding: '8px 12px', borderRadius: 5, fontSize: 13, fontWeight: on ? 500 : 400,
+                  color: on ? '#1a1612' : '#7a6e62',
+                  background: on ? '#fff' : 'transparent',
+                  border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                  boxShadow: on ? '0 1px 4px rgba(26,22,18,.1)' : 'none',
+                  transition: 'all .15s',
+                }}>
+                  <Icon size={13} />
+                  {label}
+                  {count != null && count > 0 && (
+                    <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 20, background: on ? 'rgba(192,97,74,.1)' : 'rgba(26,22,18,.07)', color: on ? '#c0614a' : '#7a6e62' }}>{count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── Posts ── */}
+          {activeTab === 'posts' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {postsLoading && posts.length === 0 ? <FeedSkeleton />
+                : posts.length === 0 ? <Empty icon={FileText} message="No posts yet" sub="Join a Fort and share your thoughts — your posts will appear here." />
+                : <>
+                    {posts.map(p => <PostItem key={p.id} post={p} navigate={navigate} />)}
+                    {postsPage + 1 < postsTotalPages && <LoadMore onClick={() => loadPosts(postsPage + 1)} loading={postsLoading} label="Load more posts" />}
+                  </>
+              }
+            </div>
+          )}
+
+          {/* ── Comments ── */}
+          {activeTab === 'comments' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {commentsLoading && comments.length === 0 ? <FeedSkeleton />
+                : comments.length === 0 ? <Empty icon={MessagesSquare} message="No comments yet" sub="Start a conversation in a Fort — your comments will appear here." />
+                : <>
+                    {comments.map(c => <CommentItem key={c.id} comment={c} navigate={navigate} />)}
+                    {commentsPage + 1 < commentsTotalPages && <LoadMore onClick={() => loadComments(commentsPage + 1)} loading={commentsLoading} label="Load more comments" />}
+                  </>
+              }
+            </div>
+          )}
+
+          {/* ── Forts ── */}
+          {activeTab === 'forts' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {fortsLoading ? <FeedSkeleton />
+                : forts.length === 0 ? <Empty icon={Compass} message="No forts joined yet" sub="Explore the Forts page and join communities around your favourite books." />
+                : forts.map(f => <FortItem key={f.id || f.name} fort={f} navigate={navigate} />)
+              }
+            </div>
+          )}
+
+        </main>
+
+        <Footer />
+      </div>
+    </>
   );
 };
 

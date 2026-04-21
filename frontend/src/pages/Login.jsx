@@ -1,12 +1,26 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import authService from '@/services/authService';
 
-
-
 const Login = () => {
-  const handleGoogleLogin = () => {
-    authService.loginWithGoogle();
+  const navigate = useNavigate();
+
+  const handleGoogleLogin = async () => {
+    try {
+      await authService.loginWithGoogle();
+
+      // ── Redirect after login based on role ──────────────────────────────
+      // If loginWithGoogle() resolves after auth completes (not an OAuth redirect),
+      // handle the redirect here. If it does a full-page redirect via OAuth,
+      // handle this logic in your OAuth callback component instead (see bottom of file).
+      const user    = authService.getCurrentUser();
+      const isAdmin = authService.isAdmin?.() || user?.role === 'ADMIN';
+      navigate(isAdmin ? '/admin' : '/home', { replace: true });
+    } catch (err) {
+      // If loginWithGoogle() triggers a redirect (e.g. Google OAuth redirect flow),
+      // it won't return — this catch only fires on actual errors.
+      console.error('Login error:', err);
+    }
   };
 
   return (
@@ -57,7 +71,6 @@ const Login = () => {
           background: var(--cream);
         }
 
-        /* ── Left panel — decorative ── */
         .login-left {
           background: var(--ink);
           display: flex;
@@ -76,7 +89,6 @@ const Login = () => {
           pointer-events: none;
         }
 
-        /* Big decorative quote mark */
         .login-left-quote {
           position: absolute;
           top: -20px; right: 32px;
@@ -101,10 +113,7 @@ const Login = () => {
         }
         .login-left-logo span { color: var(--terra); }
 
-        .login-left-body {
-          position: relative;
-          z-index: 1;
-        }
+        .login-left-body { position: relative; z-index: 1; }
 
         .left-eyebrow {
           display: inline-flex;
@@ -149,7 +158,6 @@ const Login = () => {
           padding-left: 16px;
         }
 
-        /* Shelf of books — decorative */
         .left-shelf {
           display: flex;
           gap: 8px;
@@ -194,7 +202,6 @@ const Login = () => {
           letter-spacing: 0.06em;
         }
 
-        /* ── Right panel — form ── */
         .login-right {
           display: flex;
           align-items: center;
@@ -202,8 +209,6 @@ const Login = () => {
           padding: 48px 40px;
           position: relative;
         }
-
-        /* Subtle paper texture lines */
         .login-right::before {
           content: '';
           position: absolute;
@@ -218,7 +223,6 @@ const Login = () => {
           animation: fadeUp .7s cubic-bezier(.16,1,.3,1) both;
         }
 
-        /* Back link */
         .back-link {
           display: inline-flex;
           align-items: center;
@@ -234,7 +238,6 @@ const Login = () => {
         .back-link svg { transition: transform .2s; }
         .back-link:hover svg { transform: translateX(-2px); }
 
-        /* Form header */
         .form-eyebrow {
           display: flex;
           align-items: center;
@@ -278,7 +281,6 @@ const Login = () => {
           margin-bottom: 36px;
         }
 
-        /* Google button */
         .google-btn {
           display: flex;
           align-items: center;
@@ -319,12 +321,8 @@ const Login = () => {
         .google-btn:hover::after { transform: scaleX(1); }
         .google-btn:active { transform: translateY(0); }
 
-        .google-icon {
-          width: 20px; height: 20px;
-          flex-shrink: 0;
-        }
+        .google-icon { width: 20px; height: 20px; flex-shrink: 0; }
 
-        /* Divider */
         .form-divider {
           display: flex;
           align-items: center;
@@ -343,41 +341,19 @@ const Login = () => {
           background: var(--bdr);
         }
 
-        /* Trust list */
-        .trust-list {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-          margin-bottom: 32px;
-        }
-        .trust-item {
-          display: flex;
-          align-items: flex-start;
-          gap: 12px;
-        }
+        .trust-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
+        .trust-item { display: flex; align-items: flex-start; gap: 12px; }
         .trust-check {
           width: 18px; height: 18px;
           border-radius: 4px;
           background: rgba(192,97,74,.1);
           border: 1px solid rgba(192,97,74,.2);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          margin-top: 1px;
+          display: flex; align-items: center; justify-content: center;
+          flex-shrink: 0; margin-top: 1px;
         }
-        .trust-check svg {
-          width: 10px; height: 10px;
-          color: var(--terra);
-        }
-        .trust-text {
-          font-size: 13px;
-          color: var(--ink2);
-          line-height: 1.45;
-          font-weight: 300;
-        }
+        .trust-check svg { width: 10px; height: 10px; color: var(--terra); }
+        .trust-text { font-size: 13px; color: var(--ink2); line-height: 1.45; font-weight: 300; }
 
-        /* Terms */
         .form-terms {
           padding-top: 20px;
           border-top: 1px solid var(--bdr);
@@ -385,26 +361,15 @@ const Login = () => {
           color: var(--muted);
           line-height: 1.55;
         }
-        .form-terms a {
-          color: var(--terra);
-          text-decoration: none;
-          font-weight: 500;
-          transition: color .15s;
-        }
+        .form-terms a { color: var(--terra); text-decoration: none; font-weight: 500; transition: color .15s; }
         .form-terms a:hover { color: var(--terra2); }
 
-        /* ── Responsive ── */
         @media (max-width: 768px) {
           .login-page { grid-template-columns: 1fr; }
           .login-left { display: none; }
           .login-right { padding: 32px 24px; min-height: 100vh; }
           .login-right::before { display: none; }
-          /* Show logo on mobile */
-          .mobile-logo-bar {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 40px;
-          }
+          .mobile-logo-bar { display: flex; justify-content: center; margin-bottom: 40px; }
         }
         @media (min-width: 769px) {
           .mobile-logo-bar { display: none; }
@@ -417,12 +382,11 @@ const Login = () => {
         <div className="login-left">
           <div className="login-left-quote">"</div>
 
-          {/* Logo */}
+          {/* Logo links to landing only for guests — fine here since this IS the guest page */}
           <Link to="/" className="login-left-logo">
             fort<span>read</span>
           </Link>
 
-          {/* Body copy */}
           <div className="login-left-body">
             <span className="left-eyebrow">Welcome back</span>
             <h2 className="left-headline">
@@ -432,7 +396,6 @@ const Login = () => {
               Your library, your streaks, your forts — all exactly where you left them.
             </p>
 
-            {/* Decorative book spines */}
             <div className="left-shelf">
               {[
                 { h: 120, w: 34, bg: '#2b3a4a', bc: '#c49a3c' },
@@ -456,7 +419,6 @@ const Login = () => {
             </div>
           </div>
 
-          {/* Footer quote */}
           <div className="left-footer-quote">
             <p>"A reader lives a thousand lives before he dies."</p>
             <span>— George R.R. Martin</span>
@@ -467,7 +429,6 @@ const Login = () => {
         <div className="login-right">
           <div className="login-form-wrap">
 
-            {/* Mobile logo */}
             <div className="mobile-logo-bar">
               <Link to="/" style={{
                 fontFamily: "'Playfair Display', serif",
@@ -478,7 +439,6 @@ const Login = () => {
               </Link>
             </div>
 
-            {/* Back */}
             <Link to="/" className="back-link">
               <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -486,7 +446,6 @@ const Login = () => {
               Back to home
             </Link>
 
-            {/* Header */}
             <div className="form-eyebrow">Sign in</div>
             <h1 className="form-title">
               Welcome<br /><em>back.</em>
@@ -495,7 +454,6 @@ const Login = () => {
               Sign in to continue your reading journey
             </p>
 
-            {/* Google button */}
             <button onClick={handleGoogleLogin} className="google-btn">
               <svg className="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                 <path fill="#EA4335" d="M5.26620003,9.76452941 C6.19878754,6.93863203 8.85444915,4.90909091 12,4.90909091 C13.6909091,4.90909091 15.2181818,5.50909091 16.4181818,6.49090909 L19.9090909,3 C17.7818182,1.14545455 15.0545455,0 12,0 C7.27006974,0 3.1977497,2.69829785 1.23999023,6.65002441 L5.26620003,9.76452941 Z"/>
@@ -506,10 +464,8 @@ const Login = () => {
               Continue with Google
             </button>
 
-            {/* Divider */}
             <div className="form-divider">What you get</div>
 
-            {/* Trust items */}
             <div className="trust-list">
               {[
                 "Your highlights and library stay private by default",
@@ -529,7 +485,6 @@ const Login = () => {
               ))}
             </div>
 
-            {/* Terms */}
             <div className="form-terms">
               By continuing, you agree to our{' '}
               <Link to="/terms">Terms of Service</Link>{' '}

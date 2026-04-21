@@ -2,9 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, ChevronUp, ChevronDown, MessageSquare,
-  Eye, Pin, Lock, Pencil, Trash2, Loader2, User, Clock, Share2
+  Eye, Pin, Lock, Pencil, Trash2, Loader2, User, Clock, Share2, X
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -12,11 +11,11 @@ import CommentSection from '../components/forts/CommentSection';
 import fortService from '../services/fortService';
 import authService from '../services/authService';
 
-/* ═══════════════════════════════════════════════════════
-   fortread — PostDetailPage (Compact & Crisp)
-   Ink navy + warm cream + terracotta
-   Fonts: Lora (Serif) + Inter (Sans)
-════════════════════════════════════════════════════════ */
+const INK   = '#1a1612';
+const CREAM = '#f5f0e8';
+const TERRA = '#c0614a';
+const MUTED = '#7a6e62';
+const FF    = "'DM Sans', sans-serif";
 
 function timeAgo(date) {
   const seconds = Math.floor((new Date() - new Date(date)) / 1000);
@@ -28,13 +27,60 @@ function timeAgo(date) {
   return 'now';
 }
 
+/* ── Inline confirm dialog ── */
+function DeleteConfirm({ onConfirm, onCancel, deleting }) {
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ position: 'absolute', inset: 0, background: 'rgba(26,22,18,.5)', backdropFilter: 'blur(4px)' }} onClick={onCancel} />
+      <div style={{
+        position: 'relative', width: '100%', maxWidth: 400,
+        background: CREAM, border: '1px solid rgba(26,22,18,.12)',
+        borderRadius: 10, overflow: 'hidden',
+        boxShadow: '0 20px 60px rgba(26,22,18,.2)',
+        fontFamily: FF,
+      }}>
+        <div style={{ background: INK, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <p style={{ fontSize: 14, fontWeight: 600, color: '#f5f0e8', margin: 0 }}>Delete this dispacth?</p>
+          <button onClick={onCancel} style={{ background: 'rgba(255,255,255,.08)', border: 'none', borderRadius: 4, width: 26, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'rgba(245,240,232,.5)' }}>
+            <X size={13} />
+          </button>
+        </div>
+        <div style={{ padding: '18px 20px 20px' }}>
+          <p style={{ fontSize: 13, color: MUTED, margin: '0 0 18px', lineHeight: 1.55 }}>
+            This will permanently remove the post and all its comments. This cannot be undone.
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={onCancel} disabled={deleting} style={{
+              flex: 1, padding: '9px', fontSize: 13, fontWeight: 400,
+              color: MUTED, background: '#fff', border: '1px solid rgba(26,22,18,.15)',
+              borderRadius: 6, cursor: 'pointer', fontFamily: FF,
+            }}>Cancel</button>
+            <button onClick={onConfirm} disabled={deleting} style={{
+              flex: 1, padding: '9px', fontSize: 13, fontWeight: 500,
+              color: '#fff', background: deleting ? '#c0b8b0' : '#a04e3b',
+              border: 'none', borderRadius: 6,
+              cursor: deleting ? 'not-allowed' : 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+              fontFamily: FF, transition: 'background .15s',
+            }}>
+              {deleting ? <><Loader2 size={13} style={{ animation: 'spin .8s linear infinite' }} /> Deleting…</> : 'Delete post'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function PostDetailPage() {
   const { postId } = useParams();
-  const navigate = useNavigate();
+  const navigate   = useNavigate();
 
-  const [post, setPost] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [voting, setVoting] = useState(false);
+  const [post,          setPost]          = useState(null);
+  const [loading,       setLoading]       = useState(true);
+  const [voting,        setVoting]        = useState(false);
+  const [showConfirm,   setShowConfirm]   = useState(false);
+  const [deleting,      setDeleting]      = useState(false);
 
   useEffect(() => { loadPost(); }, [postId]);
 
@@ -43,8 +89,8 @@ export default function PostDetailPage() {
     try {
       const res = await fortService.getPost(postId);
       setPost(res.data);
-    } catch (err) {
-      toast.error('Dispatch not found.');
+    } catch {
+      toast.error('Post not found.');
       navigate(-1);
     } finally {
       setLoading(false);
@@ -52,7 +98,7 @@ export default function PostDetailPage() {
   }
 
   async function handleVote(voteType) {
-    if (!authService.isAuthenticated()) { toast.error('Identify yourself to vote'); return; }
+    if (!authService.isAuthenticated()) { toast.error('Sign in to vote'); return; }
     if (voting) return;
     setVoting(true);
     try {
@@ -66,154 +112,214 @@ export default function PostDetailPage() {
   }
 
   async function handleDelete() {
-    if (!window.confirm('Strike this from the records?')) return;
+    setDeleting(true);
     try {
       await fortService.deletePost(post.id);
-      navigate(`/forts/${post.fortName}`);
-    } catch {
-      toast.error('Action failed');
+      toast.success('Post deleted');
+      navigate(`/forts/${post.fortName}`, { replace: true });
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Delete failed');
+      setDeleting(false);
+      setShowConfirm(false);
     }
   }
 
   if (loading) return (
-    <div className="flex min-h-screen flex-col bg-[#f5f0e8] font-sans">
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: CREAM }}>
       <Header variant="solid" />
-      <div className="flex-1 flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#c0614a]" />
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <Loader2 size={22} color={TERRA} style={{ animation: 'spin .8s linear infinite' }} />
       </div>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 
   if (!post) return null;
+
   const score = (post.upvoteCount || 0) - (post.downvoteCount || 0);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f5f0e8] font-sans text-[#1a1612]">
-      <Header variant="solid" />
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
+        *, *::before, *::after { box-sizing: border-box; }
+        body { background: ${CREAM}; font-family: ${FF}; -webkit-font-smoothing: antialiased; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+      `}</style>
 
-      <main className="flex-1 mt-16">
-        
-        {/* Simple Breadcrumb */}
-        <div className="max-w-3xl mx-auto pt-8 px-6">
-          <button
-            onClick={() => navigate(`/forts/${post.fortName}`)}
-            className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-[#7a6e62] hover:text-[#c0614a] transition-colors"
-          >
-            <ArrowLeft size={12} /> {post.fortDisplayName}
-          </button>
-        </div>
+      {showConfirm && (
+        <DeleteConfirm
+          onConfirm={handleDelete}
+          onCancel={() => setShowConfirm(false)}
+          deleting={deleting}
+        />
+      )}
 
-        <section className="py-6 px-6">
-          <div className="mx-auto max-w-3xl">
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: CREAM, color: INK, fontFamily: FF }}>
+        <Header variant="solid" />
 
-            {/* Compact Dispatch Card */}
-            <div className="bg-white border border-[#1a1612]/10 rounded-sm shadow-sm overflow-hidden mb-10">
-              
-              <div className="flex">
-                {/* Slim Vote Column */}
-                <div className="flex flex-col items-center gap-1.5 px-3 py-6 bg-[#faf8f5] border-r border-[#1a1612]/5 min-w-[52px]">
-                  <button
-                    onClick={() => handleVote('UPVOTE')}
-                    disabled={voting}
-                    className={`p-1 transition-all ${post.userVote === 'UPVOTE' ? 'text-[#c0614a]' : 'text-[#7a6e62] hover:text-[#c0614a]'}`}
-                  >
-                    <ChevronUp size={20} strokeWidth={3} />
-                  </button>
-                  <span className={`text-xs font-bold tabular-nums ${post.userVote === 'UPVOTE' ? 'text-[#c0614a]' : 'text-[#1a1612]'}`}>
-                    {score}
-                  </span>
-                  <button
-                    onClick={() => handleVote('DOWNVOTE')}
-                    disabled={voting}
-                    className={`p-1 transition-all ${post.userVote === 'DOWNVOTE' ? 'text-[#1a1612]' : 'text-[#7a6e62] hover:text-[#1a1612]'}`}
-                  >
-                    <ChevronDown size={20} strokeWidth={3} />
-                  </button>
-                </div>
+        <main style={{ flex: 1, marginTop: 68 }}>
 
-                {/* Content Body */}
-                <div className="flex-1 p-6 md:p-8">
-                  
-                  {/* Meta Header */}
-                  <div className="flex items-center gap-3 mb-4 text-[10px] font-bold uppercase tracking-widest text-[#7a6e62]">
-                    <span className="flex items-center gap-1.5">
-                       <User size={12} className="opacity-60" />
-                       {post.isAnonymous ? 'Anonymous' : post.authorName}
+          {/* Breadcrumb */}
+          <div style={{ maxWidth: 720, margin: '0 auto', padding: '24px 24px 0' }}>
+            <button
+              onClick={() => navigate(`/forts/${post.fortName}`)}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 6,
+                fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+                letterSpacing: '0.14em', color: MUTED, background: 'none',
+                border: 'none', cursor: 'pointer', padding: 0, fontFamily: FF,
+                transition: 'color .15s',
+              }}
+              onMouseEnter={e => e.currentTarget.style.color = TERRA}
+              onMouseLeave={e => e.currentTarget.style.color = MUTED}
+            >
+              <ArrowLeft size={11} /> {post.fortDisplayName}
+            </button>
+          </div>
+
+          <section style={{ padding: '20px 24px 60px' }}>
+            <div style={{ maxWidth: 720, margin: '0 auto' }}>
+
+              {/* Post card */}
+              <div style={{ background: '#fff', border: '1px solid rgba(26,22,18,.1)', borderRadius: 10, overflow: 'hidden', marginBottom: 32 }}>
+                <div style={{ display: 'flex' }}>
+
+                  {/* Vote column */}
+                  <div style={{
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+                    padding: '20px 12px', background: '#faf8f5',
+                    borderRight: '1px solid rgba(26,22,18,.06)', minWidth: 48,
+                  }}>
+                    <button onClick={() => handleVote('UPVOTE')} disabled={voting} style={{
+                      background: 'none', border: 'none', cursor: voting ? 'not-allowed' : 'pointer', padding: 4,
+                      color: post.userVote === 'UPVOTE' ? TERRA : MUTED,
+                      transition: 'color .15s',
+                    }}>
+                      <ChevronUp size={20} strokeWidth={2.5} />
+                    </button>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: post.userVote === 'UPVOTE' ? TERRA : INK, fontVariantNumeric: 'tabular-nums' }}>
+                      {score}
                     </span>
-                    <span className="opacity-30">•</span>
-                    <span className="flex items-center gap-1.5">
-                      <Clock size={12} className="opacity-60" />
-                      {timeAgo(post.createdAt)}
-                    </span>
-                    {post.isEdited && <span className="italic normal-case font-serif opacity-40 lowercase">(revised)</span>}
+                    <button onClick={() => handleVote('DOWNVOTE')} disabled={voting} style={{
+                      background: 'none', border: 'none', cursor: voting ? 'not-allowed' : 'pointer', padding: 4,
+                      color: post.userVote === 'DOWNVOTE' ? INK : MUTED,
+                      transition: 'color .15s',
+                    }}>
+                      <ChevronDown size={20} strokeWidth={2.5} />
+                    </button>
                   </div>
 
-                  {/* Title - Reduced size for "Crispness" */}
-                  <h1 className="font-serif text-2xl md:text-3xl font-bold text-[#1a1612] mb-6 leading-snug">
-                    {post.isPinned && <Pin size={18} className="inline text-[#c0614a] mr-2" />}
-                    {post.isLocked && <Lock size={18} className="inline text-[#7a6e62] mr-2" />}
-                    {post.title}
-                  </h1>
+                  {/* Content */}
+                  <div style={{ flex: 1, padding: '24px 28px' }}>
 
-                  {/* Body Text */}
-                  <div className="font-sans text-[15px] leading-relaxed text-[#3d352d] whitespace-pre-wrap mb-8">
-                    {post.content}
-                  </div>
-
-                  {/* Action Row */}
-                  <div className="flex flex-wrap items-center justify-between pt-6 border-t border-[#1a1612]/5 gap-4">
-                    
-                    <div className="flex items-center gap-5 text-[10px] font-bold uppercase tracking-widest text-[#7a6e62]">
-                      <div className="flex items-center gap-1.5">
-                        <MessageSquare size={14} className="opacity-60" />
-                        <span>{post.commentCount || 0} Notes</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Eye size={14} className="opacity-60" />
-                        <span>{post.viewCount || 0} Views</span>
-                      </div>
+                    {/* Meta */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: MUTED, fontFamily: FF }}>
+                        <User size={11} style={{ opacity: .6 }} />
+                        {post.isAnonymous ? 'Anonymous' : post.authorName}
+                      </span>
+                      <span style={{ color: 'rgba(26,22,18,.2)', fontSize: 12 }}>·</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: MUTED, fontFamily: FF }}>
+                        <Clock size={11} style={{ opacity: .6 }} />
+                        {timeAgo(post.createdAt)}
+                      </span>
+                      {post.isEdited && (
+                        <span style={{ fontSize: 10, color: MUTED, opacity: .5, fontFamily: FF }}>edited</span>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {post.isAuthor ? (
-                        <>
-                          <Button
-                            variant="ghost"
-                            onClick={() => navigate(`/forts/${post.fortName}/edit-post/${post.id}`)}
-                            className="h-8 px-3 text-[#c0614a] hover:bg-[#c0614a]/5 text-[10px] font-bold uppercase tracking-widest"
+                    {/* Title */}
+                    <h1 style={{ fontSize: 'clamp(20px,3vw,26px)', fontWeight: 700, color: INK, margin: '0 0 16px', lineHeight: 1.2, letterSpacing: '-0.02em', fontFamily: FF }}>
+                      {post.isPinned && <Pin size={16} style={{ display: 'inline', color: TERRA, marginRight: 6, verticalAlign: 'middle' }} />}
+                      {post.isLocked && <Lock size={16} style={{ display: 'inline', color: MUTED, marginRight: 6, verticalAlign: 'middle' }} />}
+                      {post.title}
+                    </h1>
+
+                    {/* Body */}
+                    <div style={{ fontSize: 14, lineHeight: 1.75, color: '#3d352d', whiteSpace: 'pre-wrap', marginBottom: 24, fontFamily: FF, fontWeight: 400 }}>
+                      {post.content}
+                    </div>
+
+                    {/* Action row */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, paddingTop: 16, borderTop: '1px solid rgba(26,22,18,.06)' }}>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: MUTED, fontFamily: FF }}>
+                          <MessageSquare size={13} style={{ opacity: .6 }} /> {post.commentCount || 0} Comments
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: MUTED, fontFamily: FF }}>
+                          <Eye size={13} style={{ opacity: .6 }} /> {post.viewCount || 0} Views
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {post.isAuthor ? (
+                          <>
+                            <button
+                              onClick={() => navigate(`/forts/${post.fortName}/edit-post/${post.id}`)}
+                              style={{
+                                display: 'inline-flex', alignItems: 'center', gap: 5,
+                                padding: '6px 12px', fontSize: 11, fontWeight: 600,
+                                textTransform: 'uppercase', letterSpacing: '0.08em',
+                                color: TERRA, background: 'none',
+                                border: '1px solid rgba(192,97,74,.25)',
+                                borderRadius: 5, cursor: 'pointer', fontFamily: FF,
+                                transition: 'background .15s',
+                              }}
+                              onMouseEnter={e => e.currentTarget.style.background = 'rgba(192,97,74,.06)'}
+                              onMouseLeave={e => e.currentTarget.style.background = 'none'}
+                            >
+                              <Pencil size={11} /> Edit
+                            </button>
+                            {/* Delete — uses custom dialog, NOT window.confirm */}
+                            <button
+                              onClick={() => setShowConfirm(true)}
+                              style={{
+                                display: 'inline-flex', alignItems: 'center', gap: 5,
+                                padding: '6px 12px', fontSize: 11, fontWeight: 600,
+                                textTransform: 'uppercase', letterSpacing: '0.08em',
+                                color: '#a04e3b', background: 'none',
+                                border: '1px solid rgba(160,78,59,.25)',
+                                borderRadius: 5, cursor: 'pointer', fontFamily: FF,
+                                transition: 'background .15s',
+                              }}
+                              onMouseEnter={e => e.currentTarget.style.background = 'rgba(160,78,59,.06)'}
+                              onMouseLeave={e => e.currentTarget.style.background = 'none'}
+                            >
+                              <Trash2 size={11} /> Delete
+                            </button>
+                          </>
+                        ) : (
+                          <button style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 5,
+                            padding: '6px 14px', fontSize: 11, fontWeight: 600,
+                            textTransform: 'uppercase', letterSpacing: '0.08em',
+                            color: TERRA, background: 'none',
+                            border: '1px solid rgba(192,97,74,.3)',
+                            borderRadius: 5, cursor: 'pointer', fontFamily: FF,
+                            transition: 'all .15s',
+                          }}
+                            onMouseEnter={e => { e.currentTarget.style.background = TERRA; e.currentTarget.style.color = '#fff'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = TERRA; }}
                           >
-                            <Pencil size={12} className="mr-2" /> Edit
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            onClick={handleDelete}
-                            className="h-8 px-3 text-red-600 hover:bg-red-50 text-[10px] font-bold uppercase tracking-widest"
-                          >
-                            <Trash2 size={12} className="mr-2" /> Delete
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          className="h-8 px-4 border-[#c0614a]/30 text-[#c0614a] hover:bg-[#c0614a] hover:text-white text-[10px] font-bold uppercase tracking-widest transition-colors rounded-sm"
-                        >
-                          <Share2 size={12} className="mr-2" /> Share Dispatch
-                        </Button>
-                      )}
+                            <Share2 size={11} /> Share
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Comments Section */}
-            <div className="mt-4">
-               <CommentSection postId={post.id} isLocked={post.isLocked} />
+              {/* Comments */}
+              <CommentSection postId={post.id} isLocked={post.isLocked} />
             </div>
-          </div>
-        </section>
-      </main>
-      <Footer />
-    </div>
+          </section>
+        </main>
+
+        <Footer />
+      </div>
+    </>
   );
 }
